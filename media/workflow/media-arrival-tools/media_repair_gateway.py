@@ -52,6 +52,7 @@ def publish_status(state_dir):
     from media_arrival_status import build_status
 
     snapshot = build_status(state_dir)
+    del snapshot['pending_details']
     owner = COLLECT_STATE.stat()
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=COLLECT_STATE, delete=False) as stream:
         temporary = Path(stream.name)
