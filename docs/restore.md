@@ -135,6 +135,7 @@ bash scripts/current.sh plan macmini --legacy-npm
 ```
 
 - `plan` 按执行顺序列出编排文件，可离线运行。省略主机参数时默认使用 `nas`。Mac mini 默认依次处理 `smartdns.yaml`、`collect-metadata.yaml`、`immich-ml.yaml`。`--legacy-adguard` 改用保留的 `network.yaml`（包含旧 AdGuard 和 SmartDNS），`--legacy-npm` 额外加入旧 `npm.yaml`；仅 `macmini` 接受这两个显式选项。
+- `files` 逐行输出相同清单中的相对路径，供 CI 和脚本读取。
 - `check` 需要 Docker、本地 Unix 套接字、支持 `config --format json` 和 `up --wait-timeout` 的 Docker Compose，以及 Python 3。它解析编排，检查挂载路径、主要配置文件、占位符、外部网络和卷，以及 `pull_policy: never` 指定的本机镜像。
 - `apply` 通过相同预检后拉取所需镜像，再逐组启动，每组最多等待 600 秒，最后显示容器状态。启动某组失败时脚本停止，已启动的组继续运行。切换到 `smartdns.yaml` 不会自动删除现存旧 AdGuard 容器：脚本显式设置 `COMPOSE_REMOVE_ORPHANS=false` 且不执行清理、停止或重启操作。默认恢复也不检查或操作 macOS launchd 与 DSM 反向代理；应单独核对 `ha.guangluo.top`、`metadata.guangluo.top` 与其余九个 DSM 入口。显式启用旧版 AdGuard/NPM 时，`plan`/`check` 不保证检测到与原生 DNS 或 DSM 反代的端口冲突；只能在有明确回退方案、确认端口与流量迁移后执行旧版 `apply`。
 

@@ -13,14 +13,10 @@ diff -u \
 [[ $(grep -c '^  [a-zA-Z0-9_-]*:$' "$ROOT/macmini/smartdns.yaml") -eq 1 ]]
 grep -q '^name: homelab_network$' "$ROOT/macmini/smartdns.yaml"
 
-# Run the real current.sh in a fake checkout with fake docker/python3 executables.
+# Run the recovery script and validator against a fake Docker CLI.
 mkdir -p "$TMP/repo/scripts" "$TMP/bin"
-cp "$ROOT/scripts/current.sh" "$TMP/repo/scripts/current.sh"
+cp "$ROOT/scripts/current.sh" "$ROOT/scripts/validate-mounts.py" "$TMP/repo/scripts/"
 printf 'test-only\n' > "$TMP/repo/.env"
-cat > "$TMP/bin/python3" <<'MOCKPY'
-#!/usr/bin/env bash
-cat > /dev/null
-MOCKPY
 cat > "$TMP/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -41,25 +37,32 @@ if [[ "$1" == compose ]]; then
     shift
   done
   op=$1
-  printf '%s %s\n' "${file##*/}" "$op" >> "$TEST_LOG"
+  printf '%s %s\n' "${file#"$TEST_REPO"/}" "$op" >> "$TEST_LOG"
   if [[ "$op" == config ]]; then printf '{"services":{}}\n'; fi
   exit 0
 fi
 exit 1
 MOCK
-chmod +x "$TMP/bin/docker" "$TMP/bin/python3"
-export TEST_LOG="$TMP/calls" PATH="$TMP/bin:$PATH"
+chmod +x "$TMP/bin/docker"
+export TEST_REPO="$TMP/repo" TEST_LOG="$TMP/calls" PATH="$TMP/bin:$PATH"
+unset DOCKER_HOST DOCKER_CONTEXT
 script="$TMP/repo/scripts/current.sh"
 
-plan() {
-  bash "$script" plan macmini "$@" | sed -n '3,$p' | sed 's/^  //'
-}
 assert_plan() {
-  local expected=$1; shift
-  local actual
-  actual=$(plan "$@")
+  local expected=$1 actual display expected_display
+  shift
+  actual=$(bash "$script" files "$@")
   [[ "$actual" == "$expected" ]] || {
-    printf 'Unexpected plan\nEXPECTED:\n%s\nACTUAL:\n%s\n' "$expected" "$actual" >&2
+    printf 'Unexpected file list for %s\nEXPECTED:\n%s\nACTUAL:\n%s\n' "$*" "$expected" "$actual" >&2
+    exit 1
+  }
+  expected_display=$(
+    printf '目标主机：%s\nCompose 文件（按处理顺序）：\n' "${1:-nas}"
+    sed 's/^/  /' <<< "$expected"
+  )
+  display=$(bash "$script" plan "$@")
+  [[ "$display" == "$expected_display" ]] || {
+    printf 'Unexpected plan display for %s:\n%s\n' "$*" "$display" >&2
     exit 1
   }
 }
@@ -69,18 +72,36 @@ expect_invalid() {
     exit 1
   fi
 }
-DEFAULT=$'macmini/smartdns.yaml\nmacmini/collect-metadata.yaml\nmacmini/immich-ml.yaml'
-ADGUARD=$'macmini/network.yaml\nmacmini/collect-metadata.yaml\nmacmini/immich-ml.yaml'
-NPM=$'macmini/smartdns.yaml\nmacmini/collect-metadata.yaml\nmacmini/npm.yaml\nmacmini/immich-ml.yaml'
-BOTH=$'macmini/network.yaml\nmacmini/collect-metadata.yaml\nmacmini/npm.yaml\nmacmini/immich-ml.yaml'
-assert_plan "$DEFAULT"
-nas_plan=$(bash "$script" plan nas)
-[[ "$nas_plan" == *'homeassistant/compose.yaml'* ]]
-[[ "$nas_plan" == *'collect-metadata/compose.yaml'* ]]
-assert_plan "$ADGUARD" --legacy-adguard
-assert_plan "$NPM" --legacy-npm
-assert_plan "$BOTH" --legacy-adguard --legacy-npm
-assert_plan "$BOTH" --legacy-npm --legacy-adguard
+NAS='photos/photos.yaml
+homeassistant/compose.yaml
+media/media.yaml
+collect-metadata/compose.yaml
+notification/notification.yaml
+monitoring/monitoring.yaml
+automation/automation.yaml
+dashboard/dashboard.yaml'
+DEFAULT='macmini/smartdns.yaml
+macmini/collect-metadata.yaml
+macmini/immich-ml.yaml'
+ADGUARD='macmini/network.yaml
+macmini/collect-metadata.yaml
+macmini/immich-ml.yaml'
+NPM='macmini/smartdns.yaml
+macmini/collect-metadata.yaml
+macmini/npm.yaml
+macmini/immich-ml.yaml'
+BOTH='macmini/network.yaml
+macmini/collect-metadata.yaml
+macmini/npm.yaml
+macmini/immich-ml.yaml'
+
+assert_plan "$NAS"
+assert_plan "$NAS" nas
+assert_plan "$DEFAULT" macmini
+assert_plan "$ADGUARD" macmini --legacy-adguard
+assert_plan "$NPM" macmini --legacy-npm
+assert_plan "$BOTH" macmini --legacy-adguard --legacy-npm
+assert_plan "$BOTH" macmini --legacy-npm --legacy-adguard
 expect_invalid plan nas --legacy-npm
 expect_invalid plan nas --legacy-adguard
 expect_invalid plan macmini --unknown
@@ -90,22 +111,23 @@ expect_invalid plan macmini --legacy-npm --legacy-adguard --legacy-npm
 expect_invalid plan unknown
 
 run_and_assert() {
-  local action=$1 expected=$2; shift 2
+  local action=$1 files=$2 phase file
+  shift 2
+  local phases=(config)
+  if [[ "$action" == apply ]]; then
+    phases+=(pull up ps)
+  fi
+
   : > "$TEST_LOG"
   bash "$script" "$action" macmini "$@" >/dev/null
-  local actual
-  actual=$(cat "$TEST_LOG")
-  [[ "$actual" == "$expected" ]] || {
-    printf 'Unexpected %s calls for %s\nEXPECTED:\n%s\nACTUAL:\n%s\n' \
-      "$action" "$*" "$expected" "$actual" >&2
-    exit 1
-  }
+  for phase in "${phases[@]}"; do
+    while IFS= read -r file; do
+      printf '%s %s\n' "$file" "$phase"
+    done <<< "$files"
+  done > "$TMP/expected-calls"
+  diff -u "$TMP/expected-calls" "$TEST_LOG"
 }
-# check has config reads, never pulls or starts services.
-run_and_assert check $'smartdns.yaml config\ncollect-metadata.yaml config\nimmich-ml.yaml config'
-# apply pull/up/ps stages must target exactly the selected services.
-default_calls=$'smartdns.yaml config\ncollect-metadata.yaml config\nimmich-ml.yaml config\nsmartdns.yaml pull\ncollect-metadata.yaml pull\nimmich-ml.yaml pull\nsmartdns.yaml up\ncollect-metadata.yaml up\nimmich-ml.yaml up\nsmartdns.yaml ps\ncollect-metadata.yaml ps\nimmich-ml.yaml ps'
-legacy_calls=$'network.yaml config\ncollect-metadata.yaml config\nnpm.yaml config\nimmich-ml.yaml config\nnetwork.yaml pull\ncollect-metadata.yaml pull\nnpm.yaml pull\nimmich-ml.yaml pull\nnetwork.yaml up\ncollect-metadata.yaml up\nnpm.yaml up\nimmich-ml.yaml up\nnetwork.yaml ps\ncollect-metadata.yaml ps\nnpm.yaml ps\nimmich-ml.yaml ps'
-run_and_assert apply "$default_calls"
-run_and_assert apply "$legacy_calls" --legacy-adguard --legacy-npm
-printf 'PASS: SmartDNS parity; NAS/HA/Metadata, Mac mini plans; invalid inputs; mocked check/default/legacy apply\n'
+run_and_assert check "$DEFAULT"
+run_and_assert apply "$DEFAULT"
+run_and_assert apply "$BOTH" --legacy-adguard --legacy-npm
+printf 'PASS: SmartDNS parity; NAS and Mac mini plans; invalid inputs; mocked check/default/legacy apply\n'

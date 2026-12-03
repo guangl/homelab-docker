@@ -6,9 +6,10 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
 usage() {
   cat <<'USAGE'
-用法：bash scripts/current.sh plan|check|apply [nas|macmini] [--legacy-adguard] [--legacy-npm]
+用法：bash scripts/current.sh plan|files|check|apply [nas|macmini] [--legacy-adguard] [--legacy-npm]
 
   plan   列出目标主机的 Compose 文件和处理顺序，无需 Docker 或 .env
+  files  按相同顺序逐行输出相对仓库根目录的文件路径，供脚本读取
   check  校验编排、挂载、私有配置及外部网络
   apply  检查通过后拉取镜像，逐组启动并显示状态
 
@@ -45,7 +46,7 @@ done
 
 case "$ACTION" in
   help|--help|-h) usage; exit 0 ;;
-  plan|check|apply) ;;
+  plan|files|check|apply) ;;
   *) fail "未知动作 $ACTION，请运行 --help。" ;;
 esac
 
@@ -80,6 +81,11 @@ case "$HOST" in
     ;;
   *) fail '主机必须是 nas 或 macmini。' ;;
 esac
+
+if [[ "$ACTION" == files ]]; then
+  printf '%s\n' "${FILES[@]}"
+  exit 0
+fi
 
 if [[ "$ACTION" == plan ]]; then
   printf '目标主机：%s\nCompose 文件（按处理顺序）：\n' "$HOST"

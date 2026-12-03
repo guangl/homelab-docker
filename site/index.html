@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Guang 的家庭实验室，记录网络、存储、媒体和照片服务的部署。">
+<meta name="description" content="Guang 的家庭实验室在 2026 年 11 月 6 日的部署快照，记录当时的网络、存储、媒体和照片服务。">
 <title>Guang’s Homelab · 家庭实验室</title>
 <style>
 :root{color-scheme:dark;--bg:#10171b;--panel:#172228;--line:#33464c;--ink:#f0f5f2;--sub:#b6c7c9;--accent:#b9f78a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif}a{color:var(--accent)}a:focus-visible{outline:2px solid var(--accent);outline-offset:5px}.wrap{width:min(1080px,92%);margin:auto}header{border-bottom:1px solid var(--line)}nav{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 0}nav div{display:flex;gap:18px;flex-wrap:wrap}nav a{text-decoration:none}.mono,.tag{font:13px/1.5 ui-monospace,monospace;letter-spacing:.08em;color:var(--accent)}.hero{padding:clamp(42px,8vw,100px) 0 56px;background:radial-gradient(ellipse at 82% 20%,#243d32,transparent 62%)}h1{font-size:clamp(40px,8vw,94px);line-height:1.06;letter-spacing:-.06em;margin:18px 0}p{color:var(--sub)}.hero p{max-width:46ch;font-size:1.12rem}.button{display:inline-block;padding:9px 16px;border:1px solid var(--accent);border-radius:6px;text-decoration:none}.stats,.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stats{margin-top:36px}.card,.stats div,.flow{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:18px}.stats strong{display:block;font-size:2rem;line-height:1.2}section{padding:30px 0}h2{font-size:clamp(25px,4vw,38px);margin:0 0 18px}h3{margin:5px 0}.card p{margin:6px 0 0}.flow dl{display:grid;grid-template-columns:minmax(105px,1fr) 3fr;gap:12px;margin:0}.flow dt{color:var(--accent)}dd{margin:0;color:var(--sub)}footer{margin-top:35px;padding:22px 0;border-top:1px solid var(--line);color:var(--sub)}@media(max-width:650px){.grid{grid-template-columns:1fr}.stats div{padding:12px}.flow dl{grid-template-columns:1fr;gap:4px}.flow dd{margin-bottom:12px}}
@@ -14,7 +14,7 @@
 <div class="hero"><div class="wrap">
 <div class="mono">FIELD NOTES / 2026.11.06</div>
 <h1>Guang’s Homelab</h1>
-<p>一套为家庭网络、影音和照片而建的自托管环境。Mac mini 负责网络服务，Synology 保存数据并承载应用，UniFi 连接整个家庭网络。</p>
+<p>这份快照记录了 2026 年 11 月 6 日的部署。当时 Mac mini 负责网络服务，Synology 保存数据并承载应用，UniFi 连接整个家庭网络。后续域名和反代变更见 <a href="https://github.com/guangl/homelab-docker/blob/main/docs/entrypoints.md">11 月 23 日的 DSM / DNS 入口记录</a>。</p>
 <a class="button" href="#architecture">查看架构 ↓</a>
 <div class="stats" aria-label="2026 年 11 月 6 日容器快照"><div><strong>18</strong>自管容器</div><div><strong>14</strong>NAS 容器</div><div><strong>4</strong>Mac mini 容器</div></div>
 </div></div>
@@ -954,7 +954,7 @@ theme:
     "ssl_forced": 1,
     "allow_websocket_upgrade": 1
   }
-]</code></pre></details><h3>从私有备份恢复的配置</h3><p>Emby、Sublarr、Uptime Kuma 和 Apprise 的运行设置由应用保存在配置目录或数据库中。恢复时需准备对应备份。Immich 数据库和照片、NPM 数据库与证书也需要单独恢复。</p></section><section class="wrap" id="restore"><div class="tag">07 / RESTORE</div><h2>恢复与配置依赖</h2><ol><li>从 <a href="https://github.com/guangl/homelab-docker/blob/main/.env.example">.env.example</a> 创建各主机的本地环境文件，并从私有备份恢复密钥。</li><li>恢复 Emby、Kuma、Immich PostgreSQL 和照片数据，以及 NPM 数据和证书。保留 Sublarr 的四个补丁挂载。</li><li>按目标主机创建缺失的 Docker 网络。qBittorrent 连接隔离控制网络和 macvlan，Mac mini 上的 DNS 使用 host 网络。</li><li>在对应主机先运行 <code>bash scripts/current.sh check nas</code> 或 <code>bash scripts/current.sh check macmini</code>。检查通过后，将 <code>check</code> 换成 <code>apply</code>。同一 Compose 项目分布在多个文件中，恢复时须避免使用 <code>--remove-orphans</code>。</li></ol><p><a href="https://github.com/guangl/homelab-docker/blob/main/docs/restore.md">完整恢复说明 ↗</a></p></section>
+]</code></pre></details><h3>从私有备份恢复的配置</h3><p>Emby、Sublarr、Uptime Kuma 和 Apprise 的运行设置由应用保存在配置目录或数据库中。恢复时需准备对应备份。Immich 数据库和照片、NPM 数据库与证书也需要单独恢复。</p></section><section class="wrap" id="restore"><div class="tag">07 / RESTORE</div><h2>11 月 6 日部署的恢复与配置依赖</h2><p>恢复现有配置前，请先核对仓库的<a href="https://github.com/guangl/homelab-docker/blob/main/docs/restore.md">双主机恢复说明</a>。</p><ol><li>从 <a href="https://github.com/guangl/homelab-docker/blob/main/.env.example">.env.example</a> 创建各主机的本地环境文件，并从私有备份恢复密钥。</li><li>恢复 Emby、Kuma、Immich PostgreSQL 和照片数据，以及 NPM 数据和证书。保留 Sublarr 的四个补丁挂载。</li><li>按目标主机创建缺失的 Docker 网络。qBittorrent 连接隔离控制网络和 macvlan，Mac mini 上的 DNS 使用 host 网络。</li><li>在对应主机先运行 <code>bash scripts/current.sh check nas</code> 或 <code>bash scripts/current.sh check macmini</code>。检查通过后，将 <code>check</code> 换成 <code>apply</code>。同一 Compose 项目分布在多个文件中，恢复时须避免使用 <code>--remove-orphans</code>。</li></ol></section>
 <script>
 const query = document.querySelector('#query');
 const host = document.querySelector('#host');

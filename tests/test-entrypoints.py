@@ -31,15 +31,8 @@ for route in manifest['routes']:
     assert route['dns_a'] == '192.168.10.5', name
 assert seen == expected, (seen, expected)
 
-script = (root / 'scripts/current.sh').read_text()
-assert 'homeassistant/compose.yaml' in script  # NAS default
-assert 'collect-metadata/compose.yaml' in script  # NAS default
-assert 'macmini/collect-metadata.yaml' in script  # Mac mini default
-assert 'macmini/npm.yaml' in script  # explicit legacy-only
-assert 'macmini/smartdns.yaml' in script  # Mac mini default
-
 doc = (root / 'docs/entrypoints.md').read_text()
 for label in expected:
     assert f'`{label}.guangluo.top`' in doc
 assert '不是 DSM 可导入的配置文件' in doc
-print('PASS: 11 DSM routes, DNS rewrite targets, HA/Metadata inclusion and snapshot limitations')
+print('PASS: 11 DSM routes, DNS rewrite targets and snapshot limitations')

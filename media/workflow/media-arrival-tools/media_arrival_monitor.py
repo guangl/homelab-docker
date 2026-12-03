@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -204,6 +205,124 @@ def probe_file(path):
     return json.loads(r.stdout), languages, '{}:{}:{}'.format(s.st_size, s.st_mtime_ns, version)
 
 
+def check_arrivals(config, journal, outbox, errors):
+    completed = 0
+    # Only recent completions at install, then future completions. No historical spam.
+    cutoff = 1793634000  # 2026-11-02 23:40 +08:00
+    for torrent in torrents(config):
+        if torrent.get('progress') != 1 or torrent.get('completion_on', 0) < cutoff:
+            continue
+        path = torrent.get('content_path', '')
+        if not path.startswith('/entertainments/Media/番剧/'):
+            continue
+        key = torrent['hash'] + ':' + str(torrent['completion_on'])
+        if journal['torrents'].get(key) == 'missing':
+            continue
+        try:
+            probe, sidecars, generation = probe_file(path)
+            fingerprint = key + ':' + generation
+            if journal['torrents'].get(key) == fingerprint:
+                continue
+            state, detail = subtitle_status(probe, sidecars)
+            outbox.enqueue('subtitle', state, path, fingerprint, detail + '（自动到达检查）')
+            journal['torrents'][key] = fingerprint
+            completed += 1
+        except FileNotFoundError:
+            # Ani-RSS renames files after qbittorrent stored content_path; nothing left to observe.
+            journal['torrents'][key] = 'missing'
+        except Exception as exc:
+            errors.append({'stage': 'arrival', 'id': torrent['hash'], 'error': type(exc).__name__})
+    return completed
+
+
+class MetadataRepair:
+    """Share the persistent translation cache and retry window across both repair passes."""
+
+    def __init__(self, emby, journal, save, errors):
+        self.emby = emby
+        self.journal = journal
+        self.save = save
+        self.errors = errors
+        self.retry_after = journal.setdefault('retry_after', {})
+
+    def eligible(self, items):
+        for item in items:
+            if item.get('Path', '').startswith('/media/番剧/') and self.retry_after.get(item['Id'], 0) <= time.time():
+                yield item
+
+    def defer(self, item, stage, error):
+        self.retry_after[item['Id']] = time.time() + 3600
+        self.errors.append({'stage': stage, 'id': item['Id'], 'error': type(error).__name__})
+
+    def write(self, item, field, source, translate_source, cache, digest):
+        text = cache.get(digest)
+        if not text:
+            if translate_source:
+                reserve_translation(self.journal, datetime.date.today().isoformat(), self.save)
+                text = translate(source)
+            else:
+                text = source
+        if not chinese(text):
+            raise ValueError('TITLE_TRANSLATION_NOT_CHINESE' if field == 'Name' else 'OVERVIEW_TRANSLATION_NOT_CHINESE')
+        # Persist the result before writing to Emby so retries reuse paid translations.
+        cache[digest] = text
+        self.save(self.journal)
+        return self.emby.update_metadata(item, field, text)
+
+    def overviews(self, items, subscriptions):
+        cached = {str(entry['tmdb']['id']): entry['tmdb']['overview'] for entry in subscriptions
+                  if entry.get('tmdb') and chinese(entry['tmdb'].get('overview'))}
+        repaired = attempted = 0
+        for item in self.eligible(items):
+            action, source = overview_action(item, cached)
+            if action in ('keep', 'missing'):
+                continue
+            providers = json.dumps(item.get('ProviderIds', {}), sort_keys=True)
+            digest = hashlib.sha256((source + providers).encode()).hexdigest()
+            attempted += 1
+            try:
+                if self.write(item, 'Overview', source, action == 'translate', self.journal['metadata'], digest):
+                    repaired += 1
+            except Exception as exc:
+                self.defer(item, 'metadata', exc)
+            if attempted >= 2:
+                break
+        return repaired
+
+    def titles(self, items):
+        cache = self.journal.setdefault('titles', {})
+        series_tmdb = {item['Id']: item.get('ProviderIds', {}).get('Tmdb') for item in items if item.get('Type') == 'Series'}
+        repaired = attempted = 0
+        for item in self.eligible(items):
+            if title_action(item)[0] != 'translate':
+                continue
+            try:
+                mode, source = title_source(item, series_tmdb)
+                if not source:
+                    raise ValueError('TITLE_SOURCE_MISSING')
+                digest = hashlib.sha256(('title:' + source).encode()).hexdigest()
+                attempted += 1
+                if self.write(item, 'Name', source, mode == 'translate', cache, digest):
+                    repaired += 1
+            except Exception as exc:
+                self.defer(item, 'title', exc)
+            if attempted >= 3:
+                break
+        return repaired
+
+
+def deliver_notifications(outbox, sender, errors):
+    delivered = 0
+    for path in outbox.root.glob('*.json'):
+        try:
+            event = json.loads(path.read_text())
+            if not event['delivered'] and outbox.deliver(path, sender):
+                delivered += 1
+        except Exception as exc:
+            errors.append({'stage': 'notification', 'id': path.stem, 'error': type(exc).__name__})
+    return delivered
+
+
 def run():
     STATE.mkdir(parents=True, exist_ok=True)
     os.chmod(str(STATE), 0o700)
@@ -221,116 +340,15 @@ def run():
         headers = {k.strip(): v.strip() for k, v in (line.split(':', 1) for line in notifications['webHookHeader'].splitlines() if line.strip())}
         sender = http_sender('http://127.0.0.1:8000/notify/nas', headers)
         errors = []
-        completed = 0
-        # Only recent completions at install, then future completions. No historical spam.
-        cutoff = 1793634000  # 2026-11-02 23:40 +08:00
-        for torrent in torrents(config):
-            if torrent.get('progress') != 1 or torrent.get('completion_on', 0) < cutoff:
-                continue
-            path = torrent.get('content_path', '')
-            if not path.startswith('/entertainments/Media/番剧/'):
-                continue
-            key = torrent['hash'] + ':' + str(torrent['completion_on'])
-            if journal['torrents'].get(key) == 'missing':
-                continue
-            try:
-                probe, sidecars, generation = probe_file(path)
-                fingerprint = key + ':' + generation
-                if journal['torrents'].get(key) == fingerprint:
-                    continue
-                for stage, result in [('subtitle', subtitle_status(probe, sidecars))]:
-                    state, detail = result
-                    outbox.enqueue(stage, state, path, fingerprint, detail + '（自动到达检查）')
-                journal['torrents'][key] = fingerprint
-                completed += 1
-            except FileNotFoundError:
-                # Ani-RSS renames files after qbittorrent stored content_path; nothing left to observe.
-                journal['torrents'][key] = 'missing'
-            except Exception as exc:
-                errors.append({'stage': 'arrival', 'id': torrent['hash'], 'error': type(exc).__name__})
+        completed = check_arrivals(config, journal, outbox, errors)
         emby = Emby()
         items = emby.items()
         subscriptions = json.loads((ANI / 'ani.v2.json').read_text())
-        cached = {str(a['tmdb']['id']): a['tmdb']['overview'] for a in subscriptions if a.get('tmdb') and chinese(a['tmdb'].get('overview'))}
-        repaired = 0
-        attempted = 0
-        journal.setdefault('retry_after', {})
-        import time
-        for item in items:
-            if not item.get('Path', '').startswith('/media/番剧/') or attempted >= 2 or journal['retry_after'].get(item['Id'], 0) > time.time():
-                continue
-            action, source = overview_action(item, cached)
-            if action in ('keep', 'missing'):
-                continue
-            digest = hashlib.sha256((source + json.dumps(item.get('ProviderIds', {}), sort_keys=True)).encode()).hexdigest()
-            cached_translation = journal['metadata'].get(digest)
-            attempted += 1
-            try:
-                if cached_translation:
-                    text = cached_translation
-                elif action == 'translate':
-                    reserve_translation(journal, datetime.date.today().isoformat(),
-                                        lambda value: atomic_json(journal_path, value))
-                    text = translate(source)
-                else:
-                    text = source
-                if not chinese(text):
-                    raise ValueError('OVERVIEW_TRANSLATION_NOT_CHINESE')
-                # Retain translation before update so retries do not incur another LLM charge.
-                journal['metadata'][digest] = text
-                atomic_json(journal_path, journal)
-                if emby.update_metadata(item, 'Overview', text):
-                    repaired += 1
-            except Exception as exc:
-                journal['retry_after'][item['Id']] = time.time() + 3600
-                errors.append({'stage': 'metadata', 'id': item['Id'], 'error': type(exc).__name__})
-        # Episode titles: TMDB zh-CN often only carries "第 N 集" placeholders, so translate
-        # the Japanese original and write the Chinese title back.
-        titles_repaired = 0
-        title_attempted = 0
-        journal.setdefault('titles', {})
-        series_tmdb = {item['Id']: item.get('ProviderIds', {}).get('Tmdb') for item in items if item.get('Type') == 'Series'}
-        for item in items:
-            if title_attempted >= 3:
-                break
-            if not item.get('Path', '').startswith('/media/番剧/') or journal['retry_after'].get(item['Id'], 0) > time.time():
-                continue
-            action, name = title_action(item)
-            if action != 'translate':
-                continue
-            try:
-                mode, source = title_source(item, series_tmdb)
-                if not source:
-                    raise ValueError('TITLE_SOURCE_MISSING')
-                digest = hashlib.sha256(('title:' + source).encode()).hexdigest()
-                cached_title = journal['titles'].get(digest)
-                title_attempted += 1
-                if cached_title:
-                    title = cached_title
-                elif mode == 'direct':
-                    title = source
-                else:
-                    reserve_translation(journal, datetime.date.today().isoformat(),
-                                        lambda value: atomic_json(journal_path, value))
-                    title = translate(source)
-                if not chinese(title):
-                    raise ValueError('TITLE_TRANSLATION_NOT_CHINESE')
-                journal['titles'][digest] = title
-                atomic_json(journal_path, journal)
-                if emby.update_metadata(item, 'Name', title):
-                    titles_repaired += 1
-            except Exception as exc:
-                journal['retry_after'][item['Id']] = time.time() + 3600
-                errors.append({'stage': 'title', 'id': item['Id'], 'error': type(exc).__name__})
+        repairs = MetadataRepair(emby, journal, lambda value: atomic_json(journal_path, value), errors)
+        repaired = repairs.overviews(items, subscriptions)
+        titles_repaired = repairs.titles(items)
         atomic_json(journal_path, journal)
-        delivered = 0
-        for path in outbox.root.glob('*.json'):
-            try:
-                event = json.loads(path.read_text())
-                if not event['delivered'] and outbox.deliver(path, sender):
-                    delivered += 1
-            except Exception as exc:
-                errors.append({'stage': 'notification', 'id': path.stem, 'error': type(exc).__name__})
+        delivered = deliver_notifications(outbox, sender, errors)
         summary = {'time': datetime.datetime.now().isoformat(), 'arrival_checked': completed, 'overview_repaired': repaired, 'title_repaired': titles_repaired, 'notifications_delivered': delivered, 'errors': errors}
         atomic_json(STATE / 'last-run.json', summary)
         publish_status(STATE)

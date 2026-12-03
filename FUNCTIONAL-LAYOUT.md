@@ -7,7 +7,8 @@
 | NAS | `photos/photos.yaml`、`media/media.yaml`、`dashboard/dashboard.yaml`、`monitoring/monitoring.yaml`、`notification/notification.yaml`、`automation/automation.yaml` |
 | NAS 家庭自动化 | `homeassistant/compose.yaml` |
 | NAS 元数据 | `collect-metadata/compose.yaml`（Web、私有媒体 worker、媒体到达状态） |
-| Mac mini | `macmini/network.yaml`、`macmini/npm.yaml`、`macmini/immich-ml.yaml`、`macmini/collect-metadata.yaml` |
+| Mac mini | `macmini/smartdns.yaml`、`macmini/collect-metadata.yaml`、`macmini/immich-ml.yaml` |
+| Mac mini 旧版恢复 | `--legacy-adguard` 选用 `macmini/network.yaml`，`--legacy-npm` 额外启用 `macmini/npm.yaml` |
 
 DNS 已迁往 Mac mini；NAS 的 Sing-box 与公网隧道已停用。不要恢复旧 NAS network.yaml。
 

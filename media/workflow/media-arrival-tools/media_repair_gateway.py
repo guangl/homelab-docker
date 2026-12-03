@@ -1,4 +1,3 @@
-from importlib.util import module_from_spec, spec_from_file_location
 from ipaddress import IPv4Address
 import json
 import os
@@ -50,14 +49,9 @@ def write_metadata(original, field, text):
 
 
 def publish_status(state_dir):
-    module_path = HOMELAB / 'media' / 'workflow' / 'media-arrival-status' / 'server.py'
-    spec = spec_from_file_location('media_arrival_summary', module_path)
-    module = module_from_spec(spec)
-    spec.loader.exec_module(module)
-    module.STATE = state_dir
-    snapshot = module.status()
-    snapshot.pop('pending_details', None)
-    snapshot.pop('budget_limit', None)
+    from media_arrival_status import build_status
+
+    snapshot = build_status(state_dir)
     owner = COLLECT_STATE.stat()
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=COLLECT_STATE, delete=False) as stream:
         temporary = Path(stream.name)
