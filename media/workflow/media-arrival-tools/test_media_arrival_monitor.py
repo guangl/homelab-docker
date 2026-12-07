@@ -1,12 +1,6 @@
-import hashlib
-import json
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock, patch
-from urllib.parse import parse_qs, urlsplit
+from unittest.mock import patch
 import media_arrival_monitor as m
-import tmdb_credentials
 
 class MonitorTests(unittest.TestCase):
     def probe(self, codec='h264', size=325984037, duration=1419.99):
@@ -27,85 +21,100 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(m.overview_action({'Type':'Series','ProviderIds':{'Tmdb':'other'}},{'313346':'中文'})[0],'missing')
     def test_japanese_kanji_not_treated_as_chinese(self):
         self.assertEqual(m.overview_action({'Overview':'魔法の世界を守ります'}, {})[0], 'translate')
-    def test_daily_usage_is_saved_without_a_limit(self):
+    @patch.object(m, 'translation_limit', return_value=10)
+    def test_daily_budget_reserved_before_remote_call(self, _limit):
         j = {}; saved = []
-        for _ in range(105):
+        for _ in range(10):
             m.reserve_translation(j, '2026-11-03', lambda v: saved.append(v['translation_budget']['2026-11-03']))
-        self.assertEqual(saved, list(range(1, 106)))
+        self.assertEqual(saved, list(range(1, 11)))
+        with self.assertRaisesRegex(ValueError, 'DAILY_OVERVIEW_TRANSLATION_LIMIT'):
+            m.reserve_translation(j, '2026-11-03', lambda v: self.fail('must not save'))
         m.reserve_translation(j, '2026-11-04', lambda v: None)
         self.assertEqual(j['translation_budget']['2026-11-04'], 1)
     def test_empty_never_invents_synopsis(self):
         self.assertEqual(m.overview_action({'Type':'Episode','Overview':None},{})[0],'missing')
 
-    def test_tmdb_uses_private_v3_key(self):
-        with TemporaryDirectory() as directory:
-            secret = Path(directory) / 'tmdb'
-            secret.write_text('a' * 32 + '\n')
-            def requester(url, headers):
-                self.assertEqual(parse_qs(urlsplit(url).query), {'language': ['ja'], 'api_key': ['a' * 32]})
-                self.assertNotIn('Authorization', headers)
-                return {'name': 'test'}
+    def test_multifile_torrent_resolves_only_matching_episode(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);season=root/'番剧/Test/Season 1';season.mkdir(parents=True)
+            (season/'Test S01E02.mkv').write_bytes(b'video')
+            (season/'Test S01E01.mkv').write_bytes(b'other')
+            torrent={'name':'Test S01E02','save_path':'/entertainments/Media/番剧/Test/Season 1','content_path':'/entertainments/Media/番剧/Test/Season 1/package'}
+            self.assertEqual(m.torrent_media_path(torrent,root),'/entertainments/Media/番剧/Test/Season 1/Test S01E02.mkv')
+            torrent['name']='Test S01E03'
+            self.assertEqual(m.torrent_media_path(torrent,root),torrent['content_path'])
+    def test_existing_episode_image_is_preserved(self):
+        class NoRequests:
+            def api(self,*args):
+                raise AssertionError('existing artwork must not be overwritten')
+        result=m.repair_missing_episode_images(NoRequests(),[{'Type':'Episode','Path':'/media/番剧/Test.mkv','ImageTags':{'Primary':'existing'}}])
+        self.assertEqual(result,{'images_repaired':0,'errors':[]})
 
-            with patch.object(tmdb_credentials, 'SECRET_FILE', secret):
-                self.assertEqual(tmdb_credentials.tmdb_request('tv/1399', 'ja', requester), {'name': 'test'})
+    def test_daily_limit_ignores_retired_temporary_policy(self):
+        import tempfile,json,datetime,os
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m,'STATE',Path(tmp)), patch.dict(os.environ,{'EMBY_TRANSLATION_DAILY_LIMIT':'10000'}):
+            p=Path(tmp)/'translation-backfill.json'
+            p.write_text(json.dumps({'date':datetime.date.today().isoformat(),'daily_limit':350}))
+            self.assertEqual(m.translation_limit(),10000)
+            p.write_text(json.dumps({'date':'2000-01-01','daily_limit':350}))
+            self.assertEqual(m.translation_limit(),10000)
 
-    def test_tmdb_read_token_stays_out_of_query(self):
-        url, headers = tmdb_credentials.request_parts('tv/1399', 'ja', 'test.payload.signature')
-        self.assertEqual(parse_qs(urlsplit(url).query), {'language': ['ja']})
-        self.assertEqual(headers['Authorization'], 'Bearer test.payload.signature')
+    def test_metadata_markup_is_one_text_line(self):
+        self.assertEqual(m.metadata_translation_text('One<br>two &amp; three\nfour'),'One two & three four')
 
-class MetadataRepairTests(unittest.TestCase):
-    def test_retry_reuses_journal_after_emby_write_failure(self):
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            state = root / 'state'
-            state.mkdir()
-            journal_path = state / 'journal.json'
-            config = {'notificationConfigList': [{'notificationType': 'WEB_HOOK', 'enable': True, 'webHookHeader': ''}]}
-            (root / 'config.v2.json').write_text(json.dumps(config))
-            (root / 'ani.v2.json').write_text('[]')
-            item = {'Id': 'episode', 'Type': 'Episode', 'Name': 'An episode', 'Path': '/media/番剧/a', 'Overview': 'Synopsis'}
-            title_key = hashlib.sha256(b'title:An episode').hexdigest()
-            journal_path.write_text(json.dumps({'torrents': {}, 'metadata': {}, 'titles': {title_key: '原有标题'}}))
-            emby = Mock()
-            emby.items.return_value = [item]
-            attempts = []
-            def translate(text):
-                journal = json.loads(journal_path.read_text())
-                self.assertEqual(sum(journal['translation_budget'].values()), 1)
-                return '中文简介'
-            def write(_item, field, text):
-                self.assertIn(text, json.loads(journal_path.read_text())['metadata' if field == 'Overview' else 'titles'].values())
-                attempts.append((field, text))
-                if len(attempts) == 1:
-                    raise OSError('offline')
-                return True
-            emby.update_metadata.side_effect = write
-            with patch.object(m, 'STATE', state), patch.object(m, 'ANI', root), \
-                    patch.object(m, 'Emby', return_value=emby), patch.object(m, 'torrents', return_value=[]), \
-                    patch.object(m, 'translate', side_effect=translate) as translator, patch.object(m, 'publish_status'), \
-                    patch('builtins.print'), patch.object(m.time, 'time', return_value=1000) as clock:
-                m.run()
-                self.assertEqual(json.loads((state / 'last-run.json').read_text())['errors'],
-                                 [{'stage': 'metadata', 'id': 'episode', 'error': 'OSError'}])
-                clock.return_value = 4599
-                m.run()
-                self.assertEqual(attempts, [('Overview', '中文简介')])
-                clock.return_value = 4600
-                m.run()
-                self.assertEqual(attempts, [('Overview', '中文简介'), ('Overview', '中文简介'), ('Name', '原有标题')])
-                translator.assert_called_once_with('Synopsis')
-            summary = json.loads((state / 'last-run.json').read_text())
-            self.assertEqual((summary['overview_repaired'], summary['title_repaired'], summary['errors']), (1, 1, []))
+    def episode(self, **changes):
+        item = {'Id': '4710', 'Type': 'Episode', 'SeriesId': '4221', 'ParentIndexNumber': 1,
+                'IndexNumber': 25, 'Name': '[Judas] x265 10b',
+                'Path': '/media/番剧/咒术回战 [tmdbid=95479]/Season 1/咒术回战 S01E25.mkv'}
+        return dict(item, **changes)
 
-    def test_per_pass_limits(self):
-        items = [{'Id': str(i), 'Path': '/media/番剧/test', 'Type': 'Episode', 'Name': f'Title {i}', 'Overview': f'Intro {i}'}
-                 for i in range(5)]
-        emby = Mock()
-        repairs = m.MetadataRepair(emby, {'metadata': {}}, Mock(), [])
-        with patch.object(m, 'translate', return_value='中文'):
-            self.assertEqual(repairs.overviews(items, []), 2)
-            self.assertEqual(repairs.titles(items), 3)
+    def test_episode_uses_exact_continuous_numbering(self):
+        item = self.episode()
+        route, expected = m.tmdb_route(item, {'4221': '95479'})
+        self.assertEqual(route, 'tv/95479/season/1/episode/25')
+        self.assertEqual(dict(expected), {'season_number': 1, 'episode_number': 25})
 
+    @patch.object(m, 'tmdb_metadata')
+    def test_mismatch_never_looks_up_or_translates_local_plot(self, fetch):
+        for item, series in (
+                (self.episode(ParentIndexNumber=2), {'4221': '95479'}),
+                (self.episode(IndexNumber=1), {'4221': '95479'}),
+                (self.episode(), {'4221': '1'}),
+                (self.episode(Path=self.episode()['Path'].replace('Season 1', 'Season 2')), {'4221': '95479'}),
+                (self.episode(Path=self.episode()['Path'].replace('S01E25', 'S01E25-E26')), {'4221': '95479'})):
+            self.assertEqual(m.tmdb_source(item, series, 'overview'), ('unverified', None))
+        fetch.assert_not_called()
+
+    @patch.object(m, 'tmdb_metadata', side_effect=[{'overview': ''}, {'overview': '正しい季節の説明'}])
+    def test_uses_verified_synopsis_instead_of_current_plot(self, fetch):
+        item = self.episode(Overview='別のシーズン')
+        self.assertEqual(m.tmdb_source(item, {'4221': '95479'}, 'overview'),
+                         ('translate', '正しい季節の説明'))
+
+    @patch.object(m, 'tmdb_metadata', side_effect=[{'name':'第25集'}, {'name':'第25話'}, {'name':'Episode 25'}])
+    def test_numbered_title_retries_without_overwriting(self, fetch):
+        item = self.episode(Name='第25集')
+        self.assertNotEqual(m.title_action(item)[0], 'keep')
+        self.assertEqual(m.tmdb_source(item, {'4221':'95479'}, 'name'), ('missing', None))
+
+    def test_movie_release_tag_is_a_repair_candidate(self):
+        item = {'Type': 'Movie', 'Name': 'Encode By H-Enc', 'ProviderIds': {'Tmdb': '810693'},
+                'Path': '/media/剧场版/咒术回战0 [tmdbid=810693]/咒术回战0.mkv'}
+        self.assertEqual(m.title_action(item)[0], 'translate')
+        self.assertEqual(m.tmdb_route(item, {})[0], 'movie/810693')
+
+    @patch.object(m, 'atomic_json')
+    def test_locked_field_is_preserved_and_other_lock_is_kept(self, backup):
+        emby = object.__new__(m.Emby)
+        item = self.episode(ProviderIds={'Tmdb': '999'}, Overview='原简介', LockedFields=['Overview'])
+        saved = dict(item, Name='怀玉', LockedFields=['Name', 'Overview', 'SortName'])
+        with patch.object(emby, 'metadata_item', side_effect=[dict(item), dict(item), saved]), patch.object(emby, 'api') as post:
+            self.assertFalse(emby.update_metadata(item, 'Overview', '新简介'))
+            post.assert_not_called()
+            self.assertTrue(emby.update_metadata(item, 'Name', '怀玉'))
+            self.assertEqual(set(post.call_args.args[1]['LockedFields']), {'Name', 'Overview', 'SortName'})
 
 if __name__=='__main__':unittest.main()

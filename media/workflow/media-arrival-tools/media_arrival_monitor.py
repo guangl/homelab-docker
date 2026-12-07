@@ -3,6 +3,9 @@ Runs every two minutes under cron. Subtitle, overview and episode-title processi
 Subtitle waiting means missing acquisition automation, not successful translation.
 """
 import datetime
+import base64
+from functools import lru_cache
+import html
 import fcntl
 import hashlib
 import http.cookiejar
@@ -12,9 +15,10 @@ import re
 import sqlite3
 import subprocess
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from media_notifications import Outbox, atomic_json, http_sender
 from media_repair_gateway import publish_status, translate as translate_with_gateway, write_metadata
 from tmdb_credentials import tmdb_request
@@ -26,8 +30,26 @@ EMBY_CONFIG = Path('/volume1/docker/homelab/media/emby/config')
 ENV_FILE = Path('/volume1/docker/homelab/.env')
 DOCKER = '/usr/local/bin/docker'
 FIELDS = 'Path,Overview,ProviderIds,Genres,People,Studios,Tags,ProductionLocations,OriginalTitle,SortName,PremiereDate,DateCreated,Taglines,IndexNumber,ParentIndexNumber,SeriesId'
-PLACEHOLDER = re.compile(r'^第\s*[0-9０-９]+\s*[集话話]$')
-FILENAME_TITLE = re.compile(r' S\d+E\d+$')
+PLACEHOLDER = re.compile(r'^(?:第\s*\d+\s*[集话話]|Episode\s+\d+)$', re.I)
+FILENAME_TITLE = re.compile(r'\bS\d+E\d+\b|\b(?:Encode By|x26[45]|HEVC|BDRip|WEB-DL)\b|\[Judas\]', re.I)
+EPISODE_FILE = re.compile(r'(?:^|[ ._-])S(\d+)E(\d+)(?![\dEe]|[- ]E\d|[- ]\d)', re.I)
+TMDB_TAG = re.compile(r'\[tmdbid[=-](\d+)\]', re.I)
+METADATA_REVISION = 6
+EMBY_TIMEZONE = datetime.timezone(datetime.timedelta(hours=8))
+# TMDB alternate orders verified against Emby seasons. TMDB's primary order
+# places the regular episodes of these shows in one continuous season.
+TMDB_EPISODE_GROUPS = {
+    ('65942', 3): ('641eb9d6b234b9007ac67063', '66dd35d453c9df90e93ab57a'),  # Re:Zero
+    ('65931', 2): ('678555f92256023dfd4e7562', '678556344bfd7ef55dbb38ff'),  # Bungo Stray Dogs
+    ('237150', 3): ('670695e6dc54f29d0eab765e', '6abb63520b566fe2f2f0399d'),  # Appraisal Skill
+    ('229443', 2): ('69c1e53f131231c72b4ffc4c', '69c36ba8ec3eb1b685665564'),  # 'Tis Time for "Torture," Princess
+    ('203737', 3): ('6685b6f6feec89abe3026faa', '695a8c44e0c17acb4ed79131'),  # Oshi no Ko
+}
+
+
+def anime_path(item):
+    return (item.get('Path') or '').startswith(('/media/番剧/', '/media/剧场版/'))
+
 
 
 def chinese(text):
@@ -41,7 +63,7 @@ def placeholder(title):
 
 
 def reserve_translation(journal, day, save):
-    """Record first so a failed remote attempt is included in today's usage."""
+    """Record first so a failed request is included in today's usage."""
     budget = journal.setdefault('translation_budget', {})
     used = int(budget.get(day, 0))
     budget[day] = used + 1
@@ -61,46 +83,149 @@ def overview_action(item, cached):
 
 
 def title_action(item):
-    """Episode titles need repair when they are placeholders, filename defaults or non-Chinese."""
     name = (item.get('Name') or '').strip()
-    if item.get('Type') != 'Episode' or not name:
+    if item.get('Type') not in ('Episode', 'Movie'):
         return 'keep', name
-    if FILENAME_TITLE.search(name):
-        return 'translate', name
-    if chinese(name) and not placeholder(name):
+    if chinese(name) and not FILENAME_TITLE.search(name) and not placeholder(name):
         return 'keep', name
     return 'translate', name
 
 
-def tmdb_episode_names(tmdb_id, season, episode):
-    names = {}
-    for lang in ('zh-CN', 'ja'):
-        try:
-            data = tmdb_request(f'tv/{tmdb_id}/season/{season}/episode/{episode}', lang, request_json)
-        except Exception:
-            continue
-        name = (data.get('name') or '').strip() if isinstance(data, dict) else ''
-        if name:
-            names[lang] = name
-    return names
+def refresh_metadata_pending(journal, items):
+    """Reconcile recorded gaps independently of source retries and write limits."""
+    pending = journal.setdefault('metadata_pending', {})
+    retries = journal.setdefault('metadata_retry_v2', {})
+    title_rechecks = journal.setdefault('metadata_title_rechecks', {})
+    current = {item['Id']: item for item in items}
+    for key, entry in list(pending.items()):
+        item_id = entry.get('id')
+        item = current.get(item_id)
+        if item and anime_path(item):
+            stage = entry.get('stage')
+            if stage == 'overview' and not chinese(item.get('Overview')):
+                continue
+            if stage == 'title':
+                if title_action(item)[0] != 'keep':
+                    continue
+                title_rechecks.pop(item_id, None)
+            if stage not in ('overview', 'title'):
+                continue
+        pending.pop(key)
+        retries.pop(key, None)
+    return pending
 
 
-def title_source(item, series_tmdb):
-    """Prefer TMDB's real Chinese title; otherwise translate TMDB's Japanese original."""
-    name = (item.get('Name') or '').strip()
-    tmdb = series_tmdb.get(item.get('SeriesId') or '')
-    season = item.get('ParentIndexNumber')
-    episode = item.get('IndexNumber')
-    if tmdb and season and episode:
-        names = tmdb_episode_names(tmdb, season, episode)
-        zh = names.get('zh-CN', '')
-        if chinese(zh) and not placeholder(zh):
-            return 'direct', zh
-        ja = names.get('ja', '')
-        if ja and not placeholder(ja):
-            return 'translate', ja
-    if name and not chinese(name) and not FILENAME_TITLE.search(name):
-        return 'translate', name
+def grouped_tmdb_episode(item, tmdb, season, episode, group_id, subgroup_id):
+    stamp = item.get('PremiereDate') or ''
+    # Emby serializes .NET timestamps with up to seven fractional digits.
+    try:
+        premiered = datetime.datetime.fromisoformat(re.sub(r'\.\d+', '', stamp).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if premiered.tzinfo is not None:
+        premiered = premiered.astimezone(EMBY_TIMEZONE)
+    air_date = premiered.date().isoformat()
+    group = tmdb_json(f'tv/episode_group/{group_id}', 'en')
+    if group.get('id') != group_id:
+        return None
+    matches = [
+        row for subgroup in group.get('groups', [])
+        if subgroup.get('id') == subgroup_id and subgroup.get('order') == season
+        for row in subgroup.get('episodes', [])
+        if row.get('order') == episode - 1
+    ]
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    target_season = match.get('season_number')
+    target_episode = match.get('episode_number')
+    episode_id = match.get('id')
+    if (match.get('show_id') != int(tmdb) or match.get('air_date') != air_date
+            or not all(type(number) is int and number > 0
+                       for number in (target_season, target_episode, episode_id))):
+        return None
+    emby_tmdb = (item.get('ProviderIds') or {}).get('Tmdb')
+    if emby_tmdb and str(emby_tmdb) != str(episode_id):
+        return None
+    route = f'tv/{tmdb}/season/{target_season}/episode/{target_episode}'
+    expected = {'season_number': target_season, 'episode_number': target_episode,
+                'id': episode_id, 'air_date': air_date}
+    return route, tuple(expected.items())
+
+
+def tmdb_route(item, series_tmdb):
+    path = PurePosixPath(item.get('Path') or '')
+    item_type = item.get('Type')
+    if item_type == 'Movie':
+        tmdb = str((item.get('ProviderIds') or {}).get('Tmdb') or '')
+        route = f'movie/{tmdb}'
+        expected = {'id': int(tmdb)} if tmdb.isdecimal() else {}
+    elif item_type == 'Episode':
+        tmdb = str(series_tmdb.get(item.get('SeriesId')) or '')
+        matches = EPISODE_FILE.findall(path.stem)
+        if len(matches) != 1:
+            return None
+        season, episode = map(int, matches[0])
+        season_dir = re.fullmatch(r'Season[ _]+(\d+)', path.parent.name, re.I)
+        if (season, episode) != (item.get('ParentIndexNumber'), item.get('IndexNumber')):
+            return None
+        if season_dir and int(season_dir[1]) != season:
+            return None
+        route = f'tv/{tmdb}/season/{season}/episode/{episode}'
+        expected = {'season_number': season, 'episode_number': episode}
+    else:
+        return None
+    if not tmdb.isdecimal() or any(tag != tmdb for tag in TMDB_TAG.findall(str(path.parent))):
+        return None
+    if item_type == 'Episode':
+        group = TMDB_EPISODE_GROUPS.get((tmdb, season))
+        if group:
+            return grouped_tmdb_episode(item, tmdb, season, episode, *group)
+    # Verified TMDB episode-group crosswalk, not a generic season offset.
+    # tv/episode_group/6784fcdf2256023dfd4e696a: Season 2 order 0..11.
+    if item_type == 'Episode' and tmdb == '223564' and season == 2:
+        ids = (5894724, 5894725, 5894726, 5894727, 5894729, 5894730,
+               5894731, 5894732, 5894733, 5894734, 5894735, 5894736)
+        if not 1 <= episode <= len(ids):
+            return None
+        route = f'tv/223564/season/1/episode/{episode + 12}'
+        expected = {'season_number': 1, 'episode_number': episode + 12,
+                    'id': ids[episode - 1]}
+    return route, tuple(expected.items())
+
+
+@lru_cache(maxsize=128)
+def tmdb_json(route, language):
+    try:
+        data = tmdb_request(route, language, request_json)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return {}
+        raise
+    return data if isinstance(data, dict) else {}
+
+
+def tmdb_metadata(route, expected, language):
+    data = tmdb_json(route, language)
+    if any(data.get(key) != value for key, value in expected):
+        return {}
+    return data
+
+
+def tmdb_source(item, series_tmdb, field):
+    route = tmdb_route(item, series_tmdb)
+    if route is None:
+        return 'unverified', None
+    zh = (tmdb_metadata(*route, 'zh-CN').get(field) or '').strip()
+    is_title = field in ('name', 'title')
+    if chinese(zh) and (not is_title or not (placeholder(zh) or FILENAME_TITLE.search(zh))):
+        return 'direct', zh
+    original = (tmdb_metadata(*route, 'ja').get(field) or '').strip()
+    if original and (not is_title or not (placeholder(original) or FILENAME_TITLE.search(original))):
+        return 'translate', original
+    english = (tmdb_metadata(*route, 'en').get(field) or '').strip()
+    if english and (not is_title or not (placeholder(english) or FILENAME_TITLE.search(english))):
+        return 'translate', english
     return 'missing', None
 
 
@@ -108,7 +233,7 @@ def subtitle_status(probe, sidecar_languages):
     languages = [s.get('tags', {}).get('language', '').lower() for s in probe['streams'] if s.get('codec_type') == 'subtitle'] + sidecar_languages
     if any(l in ('zh', 'zho', 'chi', 'zh-cn', 'zh-tw', 'chs', 'cht') for l in languages):
         return 'skipped', '已发现中文独立字幕，跳过翻译；原字幕保留。'
-    return 'waiting', '未发现标记为中文的独立字幕。内嵌画面字幕仍可能存在；严格自动获取/翻译尚未接入，不报告完成。'
+    return 'waiting', '未发现标记为中文的独立字幕。Sublarr 已启用自动扫描与日文、英文字幕转中文；生成并校验前保持等待，画面压制字幕也可能存在。'
 
 
 def request_json(url, data=None, headers=None, opener=None):
@@ -119,6 +244,16 @@ def request_json(url, data=None, headers=None, opener=None):
     with (opener.open(req, timeout=45) if opener else urllib.request.urlopen(req, timeout=45)) as response:
         raw = response.read()
         return json.loads(raw) if raw else None
+
+
+def translation_backfill_policy():
+    try:
+        policy = json.loads((STATE / 'translation-backfill.json').read_text())
+        if policy.get('date') == datetime.date.today().isoformat():
+            return policy
+    except (OSError, ValueError, TypeError):
+        pass
+    return {}
 
 
 def emby_api_key():
@@ -155,19 +290,34 @@ class Emby:
         return request_json('http://127.0.0.1:6100/emby' + path, data, {'X-Emby-Token': self.token})
 
     def items(self):
-        return self.api('/Items?Recursive=true&IncludeItemTypes=Series,Episode&Fields=' + FIELDS)['Items']
+        return self.api('/Items?Recursive=true&IncludeItemTypes=Series,Episode,Movie&Fields=' + FIELDS)['Items']
 
-    def update_metadata(self, original, field, translated):
-        item = self.api('/Items?Ids=' + original['Id'] + '&Fields=' + FIELDS)['Items'][0]
-        if item.get(field) != original.get(field) or item.get('ProviderIds') != original.get('ProviderIds'):
+    def metadata_item(self, item_id):
+        if not hasattr(self, '_metadata_user'):
+            self._metadata_user = next(user['Id'] for user in self.api('/Users')
+                                       if user.get('Policy', {}).get('IsAdministrator'))
+        return self.api(f'/Users/{self._metadata_user}/Items/{item_id}')
+
+    def update_metadata(self, original, field, text):
+        item = self.metadata_item(original['Id'])
+        identity = ('Path', 'ProviderIds', 'SeriesId', 'ParentIndexNumber', 'IndexNumber')
+        if any(item.get(key) != original.get(key) for key in (*identity, field)):
             raise ValueError('EMBY_METADATA_CHANGED')
-        stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S%f')
-        atomic_json(STATE / 'metadata-backups' / f"{item['Id']}-{stamp}-{field}.json", item)
-        return write_metadata(item, field, translated)
+        locks = set(item.get('LockedFields') or [])
+        if item.get('LockData') or field in locks:
+            return False
+        backup = STATE / 'metadata-backups' / (
+            f"{item['Id']}-{datetime.datetime.now():%Y%m%d-%H%M%S%f}-{field}.json")
+        atomic_json(backup, item)
+        return write_metadata(item, field, text)
+
+
+def metadata_translation_text(text):
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]*>', ' ', text))).strip()
 
 
 def translate(text):
-    result = translate_with_gateway(text)
+    result = translate_with_gateway(metadata_translation_text(text))
     if not chinese(result):
         raise ValueError('NON_CHINESE_TRANSLATION')
     return result
@@ -182,27 +332,119 @@ def torrents(config):
     return request_json(base + '/api/v2/torrents/info', opener=op)
 
 
-def probe_file(path):
+def torrent_media_path(torrent, local_media=Path('/volume1/homes/guangluo/entertainments/Media')):
+    """Resolve a single episode in a torrent that also contains sidecars/fonts."""
+    content = torrent.get('content_path', '')
+    prefix = '/entertainments/Media/'
+    if content.startswith(prefix):
+        relative = Path(content[len(prefix):])
+        if '..' not in relative.parts and (local_media / relative).is_file():
+            return content
+    save = torrent.get('save_path', '')
+    name = torrent.get('name', '')
+    if not save.startswith(prefix) or not name or '/' in name or name in ('.', '..'):
+        return content
+    relative = Path(save[len(prefix):])
+    if '..' in relative.parts:
+        return content
+    directory = local_media / relative
+    if not directory.is_dir():
+        return content
+    matches = [p for p in directory.iterdir() if p.is_file() and p.stem == name
+               and p.suffix.lower() in ('.mkv', '.mp4', '.m4v', '.ts')]
+    if len(matches) == 1:
+        return prefix + matches[0].relative_to(local_media).as_posix()
+    return content
+
+
+def file_snapshot(path, media_root=Path('/volume1/homes/guangluo/entertainments/Media/番剧')):
+    """Cheap change check; generation format remains compatible with old journal entries."""
     relative = Path(path).relative_to('/entertainments/Media/番剧')
     if '..' in relative.parts:
         raise ValueError('UNSAFE_PATH')
-    local = Path('/volume1/homes/guangluo/entertainments/Media/番剧') / relative
-    s = local.stat()
+    local = media_root / relative
+    stat = local.stat()
+    languages, versions = [], []
+    for sidecar in local.parent.iterdir():
+        if sidecar.name.startswith(local.stem + '.') and sidecar.suffix.lower() in ('.srt', '.ass', '.ssa', '.vtt'):
+            languages.extend(sidecar.name[len(local.stem) + 1:].lower().split('.')[:-1])
+            st = sidecar.stat()
+            versions.append((sidecar.name, st.st_size, st.st_mtime_ns))
+    version = hashlib.sha256(json.dumps(sorted(versions)).encode()).hexdigest()
+    return local, languages, '{}:{}:{}'.format(stat.st_size, stat.st_mtime_ns, version)
+
+
+def probe_file(path):
+    local, languages, generation = file_snapshot(path)
+    relative = local.relative_to('/volume1/homes/guangluo/entertainments/Media/番剧')
     media_path = '/media/Media/番剧/' + relative.as_posix()
     r = subprocess.run([DOCKER, 'exec', 'media-sublarr', 'ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', media_path], capture_output=True, text=True, timeout=90)
     if r.returncode:
         raise ValueError('MEDIA_PROBE_FAILED')
-    if local.stat().st_size != s.st_size or local.stat().st_mtime_ns != s.st_mtime_ns:
+    if file_snapshot(path)[2] != generation:
         raise ValueError('MEDIA_CHANGED')
-    languages = []
-    sidecar_versions = []
-    for p in local.parent.iterdir():
-        if p.name.startswith(local.stem + '.') and p.suffix.lower() in ('.srt', '.ass', '.ssa', '.vtt'):
-            languages.extend(p.name[len(local.stem) + 1:].lower().split('.')[:-1])
-            ps = p.stat()
-            sidecar_versions.append((p.name, ps.st_size, ps.st_mtime_ns))
-    version = hashlib.sha256(json.dumps(sorted(sidecar_versions)).encode()).hexdigest()
-    return json.loads(r.stdout), languages, '{}:{}:{}'.format(s.st_size, s.st_mtime_ns, version)
+    return json.loads(r.stdout), languages, generation
+
+
+
+def repair_missing_episode_images(emby, items, limit=2):
+    """Fill only absent episode artwork using one frame, leaving media bytes intact."""
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    repaired = 0
+    errors = []
+    for item in items:
+        if repaired + len(errors) >= limit:
+            break
+        if item.get('Type') != 'Episode' or item.get('ImageTags', {}).get('Primary'):
+            continue
+        if not item.get('Path', '').startswith('/media/番剧/'):
+            continue
+        try:
+            before = emby.api('/Items?Ids=' + item['Id'] + '&Fields=Path,ProviderIds')['Items'][0]
+            if before.get('ImageTags', {}).get('Primary'):
+                continue
+            relative = Path(before['Path']).relative_to('/media')
+            if '..' in relative.parts:
+                raise ValueError('UNSAFE_IMAGE_SOURCE')
+            local = Path('/volume1/homes/guangluo/entertainments/Media') / relative
+            stat_before = local.stat()
+            runtime = float(before.get('RunTimeTicks') or 0) / 10000000
+            position = min(180, max(1, runtime * .3)) if runtime else 30
+            result = subprocess.run([DOCKER, 'exec', 'media-sublarr', 'ffmpeg', '-v', 'error',
+                '-threads', '1', '-ss', str(position), '-i', '/media/Media/' + relative.as_posix(),
+                '-frames:v', '1', '-vf', 'thumbnail=10,scale=640:-2,format=yuvj420p',
+                '-threads', '1', '-q:v', '3', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-'],
+                capture_output=True, timeout=45)
+            if result.returncode or not result.stdout.startswith(b'\xff\xd8'):
+                raise ValueError('EPISODE_IMAGE_CAPTURE_FAILED')
+            stat_after = local.stat()
+            if (stat_after.st_size, stat_after.st_mtime_ns) != (stat_before.st_size, stat_before.st_mtime_ns):
+                raise ValueError('IMAGE_SOURCE_CHANGED')
+            current = emby.api('/Items?Ids=' + item['Id'] + '&Fields=Path')['Items'][0]
+            if current.get('ImageTags', {}).get('Primary'):
+                continue
+            atomic_json(STATE / 'metadata-backups' / (item['Id'] + '-' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S%f') + '-image.json'),
+                {'action': 'add_missing_episode_image', 'before': before, 'new_image_sha256': hashlib.sha256(result.stdout).hexdigest()})
+            req = urllib.request.Request('http://127.0.0.1:6100/emby/Items/' + item['Id'] + '/Images/Primary',
+                data=base64.b64encode(result.stdout), headers={'X-Emby-Token': emby.token, 'Content-Type': 'image/jpeg'})
+            with op.open(req, timeout=30):
+                pass
+            after = emby.api('/Items?Ids=' + item['Id'])['Items'][0]
+            if not after.get('ImageTags', {}).get('Primary'):
+                raise ValueError('EPISODE_IMAGE_VERIFY_FAILED')
+            repaired += 1
+        except Exception as exc:
+            errors.append({'stage': 'episode_image', 'id': item['Id'], 'error': type(exc).__name__})
+    return {'images_repaired': repaired, 'errors': errors}
+
+
+def stage_notifications_managed():
+    # The shared observer continuously verifies all stages and owns their delivery.
+    try:
+        config = json.loads(Path('/volume1/docker/homelab/notification/business-watch/config.json').read_text())
+        return bool(config.get('pipeline_enabled'))
+    except (OSError, ValueError):
+        return False
 
 
 def check_arrivals(config, journal, outbox, errors):
@@ -212,19 +454,23 @@ def check_arrivals(config, journal, outbox, errors):
     for torrent in torrents(config):
         if torrent.get('progress') != 1 or torrent.get('completion_on', 0) < cutoff:
             continue
-        path = torrent.get('content_path', '')
+        path = torrent_media_path(torrent)
         if not path.startswith('/entertainments/Media/番剧/'):
             continue
         key = torrent['hash'] + ':' + str(torrent['completion_on'])
         if journal['torrents'].get(key) == 'missing':
             continue
         try:
-            probe, sidecars, generation = probe_file(path)
+            _, sidecars, generation = file_snapshot(path)
             fingerprint = key + ':' + generation
             if journal['torrents'].get(key) == fingerprint:
                 continue
+            probe, sidecars, probed_generation = probe_file(path)
+            if probed_generation != generation:
+                raise ValueError('MEDIA_CHANGED')
             state, detail = subtitle_status(probe, sidecars)
-            outbox.enqueue('subtitle', state, path, fingerprint, detail + '（自动到达检查）')
+            if not stage_notifications_managed():
+                outbox.enqueue('subtitle', state, path, fingerprint, detail + '（自动到达检查）')
             journal['torrents'][key] = fingerprint
             completed += 1
         except FileNotFoundError:
@@ -236,78 +482,100 @@ def check_arrivals(config, journal, outbox, errors):
 
 
 class MetadataRepair:
-    """Share the persistent translation cache and retry window across both repair passes."""
+    """Repair overviews and titles using persistent field-specific state."""
 
-    def __init__(self, emby, journal, save, errors):
+    def __init__(self, emby, journal, save, errors, items, subscriptions):
         self.emby = emby
         self.journal = journal
         self.save = save
         self.errors = errors
-        self.retry_after = journal.setdefault('retry_after', {})
+        self.cached_overviews = {
+            str(entry['tmdb']['id']): entry['tmdb']['overview'] for entry in subscriptions
+            if entry.get('tmdb') and chinese(entry['tmdb'].get('overview'))
+        }
+        self.overview_limit = 5 if translation_backfill_policy() else 2
+        self.retries = journal.setdefault('metadata_retry_v2', {})
+        self.title_rechecks = journal.setdefault('metadata_title_rechecks', {})
+        self.pending = refresh_metadata_pending(journal, items)
+        self.newest_first = sorted(items, key=lambda item: item.get('DateCreated') or '', reverse=True)
+        self.series_tmdb = {item['Id']: (item.get('ProviderIds') or {}).get('Tmdb')
+                            for item in items if item.get('Type') == 'Series'}
 
-    def eligible(self, items):
-        for item in items:
-            if item.get('Path', '').startswith('/media/番剧/') and self.retry_after.get(item['Id'], 0) <= time.time():
-                yield item
+    def translated_text(self, field, cache_key, action, source):
+        translations = self.journal.setdefault(cache_key, {})
+        digest = hashlib.sha256(f'v2:{field}:{source}'.encode()).hexdigest()
+        text = source if action in ('cached', 'direct') else translations.get(digest)
+        if text is None:
+            reserve_translation(self.journal, datetime.date.today().isoformat(), self.save)
+            text = translate(source)
+        if not chinese(text) or (field == 'Name' and FILENAME_TITLE.search(text)):
+            raise ValueError('INVALID_CHINESE_METADATA')
+        if action == 'translate' and digest not in translations:
+            translations[digest] = text
+            self.save(self.journal)
+        return text
 
-    def defer(self, item, stage, error):
-        self.retry_after[item['Id']] = time.time() + 3600
-        self.errors.append({'stage': stage, 'id': item['Id'], 'error': type(error).__name__})
+    def repair_item(self, item, field, cache_key, stage, retry_key, action, source):
+        item_id = item['Id']
+        current = self.emby.metadata_item(item_id)
+        if current.get('LockData') or field in (current.get('LockedFields') or []):
+            self.pending.pop(retry_key, None)
+            self.retries[retry_key] = time.time() + 86400
+            if field == 'Name':
+                self.title_rechecks.pop(item_id, None)
+            return False
+        if item.get('Type') in ('Episode', 'Movie'):
+            source_field = ('overview' if field == 'Overview' else
+                            'title' if item['Type'] == 'Movie' else 'name')
+            action, source = tmdb_source(item, self.series_tmdb, source_field)
+        if not source:
+            self.retries[retry_key] = time.time() + 86400
+            self.pending[retry_key] = {
+                'stage': stage, 'id': item_id, 'name': item.get('Name'), 'series': item.get('SeriesName'),
+                'season': item.get('ParentIndexNumber'), 'episode': item.get('IndexNumber'),
+                'error': 'UNVERIFIED_MATCH' if action == 'unverified' else 'NO_TMDB_METADATA',
+                'checked_at': datetime.datetime.now().isoformat(),
+            }
+            return False
+        self.pending.pop(retry_key, None)
+        text = self.translated_text(field, cache_key, action, source)
+        if field == 'Overview' and item.get('Type') == 'Episode' and item.get('Overview'):
+            # Recheck the title too when a fallback provider supplied the synopsis.
+            self.title_rechecks[item_id] = True
+            self.save(self.journal)
+        changed = False
+        if field != 'Name' or item.get('Name') != text:
+            changed = self.emby.update_metadata(item, field, text)
+        if field == 'Name':
+            self.title_rechecks.pop(item_id, None)
+        self.retries.pop(retry_key, None)
+        return changed
 
-    def write(self, item, field, source, translate_source, cache, digest):
-        text = cache.get(digest)
-        if not text:
-            if translate_source:
-                reserve_translation(self.journal, datetime.date.today().isoformat(), self.save)
-                text = translate(source)
-            else:
-                text = source
-        if not chinese(text):
-            raise ValueError('TITLE_TRANSLATION_NOT_CHINESE' if field == 'Name' else 'OVERVIEW_TRANSLATION_NOT_CHINESE')
-        # Persist the result before writing to Emby so retries reuse paid translations.
-        cache[digest] = text
-        self.save(self.journal)
-        return self.emby.update_metadata(item, field, text)
-
-    def overviews(self, items, subscriptions):
-        cached = {str(entry['tmdb']['id']): entry['tmdb']['overview'] for entry in subscriptions
-                  if entry.get('tmdb') and chinese(entry['tmdb'].get('overview'))}
-        repaired = attempted = 0
-        for item in self.eligible(items):
-            action, source = overview_action(item, cached)
-            if action in ('keep', 'missing'):
+    def repair_field(self, field, cache_key, stage, attempt_limit):
+        priority = (lambda item: bool(item.get('Overview'))) if field == 'Overview' else (
+            lambda item: item['Id'] in self.title_rechecks)
+        attempted = repaired = 0
+        for item in sorted(self.newest_first, key=priority, reverse=True):
+            if attempted >= attempt_limit:
+                break
+            retry_key = f"{stage}:{item['Id']}"
+            if not anime_path(item) or self.retries.get(retry_key, 0) > time.time():
                 continue
-            providers = json.dumps(item.get('ProviderIds', {}), sort_keys=True)
-            digest = hashlib.sha256((source + providers).encode()).hexdigest()
+            action, source = (overview_action(item, self.cached_overviews) if field == 'Overview'
+                              else title_action(item))
+            if action == 'keep' and not (field == 'Name' and item['Id'] in self.title_rechecks):
+                self.pending.pop(retry_key, None)
+                continue
+            if item.get('Type') not in ('Episode', 'Movie') and action == 'missing':
+                continue
             attempted += 1
             try:
-                if self.write(item, 'Overview', source, action == 'translate', self.journal['metadata'], digest):
+                if self.repair_item(item, field, cache_key, stage, retry_key, action, source):
                     repaired += 1
             except Exception as exc:
-                self.defer(item, 'metadata', exc)
-            if attempted >= 2:
-                break
-        return repaired
-
-    def titles(self, items):
-        cache = self.journal.setdefault('titles', {})
-        series_tmdb = {item['Id']: item.get('ProviderIds', {}).get('Tmdb') for item in items if item.get('Type') == 'Series'}
-        repaired = attempted = 0
-        for item in self.eligible(items):
-            if title_action(item)[0] != 'translate':
-                continue
-            try:
-                mode, source = title_source(item, series_tmdb)
-                if not source:
-                    raise ValueError('TITLE_SOURCE_MISSING')
-                digest = hashlib.sha256(('title:' + source).encode()).hexdigest()
-                attempted += 1
-                if self.write(item, 'Name', source, mode == 'translate', cache, digest):
-                    repaired += 1
-            except Exception as exc:
-                self.defer(item, 'title', exc)
-            if attempted >= 3:
-                break
+                self.retries[retry_key] = time.time() + 3600
+                self.errors.append({'stage': stage, 'id': item['Id'],
+                                    'error': str(exc) if isinstance(exc, ValueError) else type(exc).__name__})
         return repaired
 
 
@@ -316,7 +584,13 @@ def deliver_notifications(outbox, sender, errors):
     for path in outbox.root.glob('*.json'):
         try:
             event = json.loads(path.read_text())
-            if not event['delivered'] and outbox.deliver(path, sender):
+            if stage_notifications_managed() and event.get('stage') == 'subtitle' and not event['delivered']:
+                if not event.get('superseded'):
+                    event['superseded'] = True
+                    event['superseded_reason'] = 'shared_media_stage_observer'
+                    atomic_json(path, event)
+                continue
+            if not event.get('superseded') and not event['delivered'] and outbox.deliver(path, sender):
                 delivered += 1
         except Exception as exc:
             errors.append({'stage': 'notification', 'id': path.stem, 'error': type(exc).__name__})
@@ -344,12 +618,15 @@ def run():
         emby = Emby()
         items = emby.items()
         subscriptions = json.loads((ANI / 'ani.v2.json').read_text())
-        repairs = MetadataRepair(emby, journal, lambda value: atomic_json(journal_path, value), errors)
-        repaired = repairs.overviews(items, subscriptions)
-        titles_repaired = repairs.titles(items)
+        repairs = MetadataRepair(emby, journal, lambda value: atomic_json(journal_path, value), errors,
+                                 items, subscriptions)
+        repaired = repairs.repair_field('Overview', 'metadata', 'overview', repairs.overview_limit)
+        titles_repaired = repairs.repair_field('Name', 'titles', 'title', 3)
+        images = repair_missing_episode_images(emby, items)
+        errors.extend(images['errors'])
         atomic_json(journal_path, journal)
         delivered = deliver_notifications(outbox, sender, errors)
-        summary = {'time': datetime.datetime.now().isoformat(), 'arrival_checked': completed, 'overview_repaired': repaired, 'title_repaired': titles_repaired, 'notifications_delivered': delivered, 'errors': errors}
+        summary = {'metadata_revision': METADATA_REVISION, 'time': datetime.datetime.now().isoformat(), 'arrival_checked': completed, 'overview_repaired': repaired, 'title_repaired': titles_repaired, 'notifications_delivered': delivered, 'episode_images_repaired': images['images_repaired'], 'translation_budget_used': journal.get('translation_budget', {}).get(datetime.date.today().isoformat(), 0), 'temporary_backfill_active': bool(translation_backfill_policy()), 'pending_fields': len(repairs.pending), 'errors': errors}
         atomic_json(STATE / 'last-run.json', summary)
         publish_status(STATE)
         print(json.dumps(summary, ensure_ascii=False))
