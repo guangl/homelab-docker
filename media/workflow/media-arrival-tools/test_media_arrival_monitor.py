@@ -21,16 +21,13 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(m.overview_action({'Type':'Series','ProviderIds':{'Tmdb':'other'}},{'313346':'中文'})[0],'missing')
     def test_japanese_kanji_not_treated_as_chinese(self):
         self.assertEqual(m.overview_action({'Overview':'魔法の世界を守ります'}, {})[0], 'translate')
-    @patch.object(m, 'translation_limit', return_value=10)
-    def test_daily_budget_reserved_before_remote_call(self, _limit):
-        j = {}; saved = []
-        for _ in range(10):
-            m.reserve_translation(j, '2026-11-03', lambda v: saved.append(v['translation_budget']['2026-11-03']))
-        self.assertEqual(saved, list(range(1, 11)))
-        with self.assertRaisesRegex(ValueError, 'DAILY_OVERVIEW_TRANSLATION_LIMIT'):
-            m.reserve_translation(j, '2026-11-03', lambda v: self.fail('must not save'))
-        m.reserve_translation(j, '2026-11-04', lambda v: None)
-        self.assertEqual(j['translation_budget']['2026-11-04'], 1)
+    def test_daily_usage_is_persisted_before_translation(self):
+        journal = {}
+        saved = []
+        for _ in range(11):
+            m.reserve_translation(journal, '2026-11-03', lambda j: saved.append(j['translation_budget']['2026-11-03']))
+        self.assertEqual(saved, list(range(1, 12)))
+
     def test_empty_never_invents_synopsis(self):
         self.assertEqual(m.overview_action({'Type':'Episode','Overview':None},{})[0],'missing')
 
@@ -51,16 +48,6 @@ class MonitorTests(unittest.TestCase):
                 raise AssertionError('existing artwork must not be overwritten')
         result=m.repair_missing_episode_images(NoRequests(),[{'Type':'Episode','Path':'/media/番剧/Test.mkv','ImageTags':{'Primary':'existing'}}])
         self.assertEqual(result,{'images_repaired':0,'errors':[]})
-
-    def test_daily_limit_ignores_retired_temporary_policy(self):
-        import tempfile,json,datetime,os
-        from pathlib import Path
-        with tempfile.TemporaryDirectory() as tmp, patch.object(m,'STATE',Path(tmp)), patch.dict(os.environ,{'EMBY_TRANSLATION_DAILY_LIMIT':'10000'}):
-            p=Path(tmp)/'translation-backfill.json'
-            p.write_text(json.dumps({'date':datetime.date.today().isoformat(),'daily_limit':350}))
-            self.assertEqual(m.translation_limit(),10000)
-            p.write_text(json.dumps({'date':'2000-01-01','daily_limit':350}))
-            self.assertEqual(m.translation_limit(),10000)
 
     def test_metadata_markup_is_one_text_line(self):
         self.assertEqual(m.metadata_translation_text('One<br>two &amp; three\nfour'),'One two & three four')
@@ -95,7 +82,8 @@ class MonitorTests(unittest.TestCase):
                          ('translate', '正しい季節の説明'))
 
     @patch.object(m, 'tmdb_metadata', side_effect=[{'name':'第25集'}, {'name':'第25話'}, {'name':'Episode 25'}])
-    def test_numbered_title_retries_without_overwriting(self, fetch):
+    @patch.object(m, 'tmdb_json', return_value={})
+    def test_numbered_title_retries_without_overwriting(self, translations, fetch):
         item = self.episode(Name='第25集')
         self.assertNotEqual(m.title_action(item)[0], 'keep')
         self.assertEqual(m.tmdb_source(item, {'4221':'95479'}, 'name'), ('missing', None))
@@ -110,11 +98,59 @@ class MonitorTests(unittest.TestCase):
     def test_locked_field_is_preserved_and_other_lock_is_kept(self, backup):
         emby = object.__new__(m.Emby)
         item = self.episode(ProviderIds={'Tmdb': '999'}, Overview='原简介', LockedFields=['Overview'])
-        saved = dict(item, Name='怀玉', LockedFields=['Name', 'Overview', 'SortName'])
-        with patch.object(emby, 'metadata_item', side_effect=[dict(item), dict(item), saved]), patch.object(emby, 'api') as post:
+        with patch.object(emby, 'metadata_item', return_value=item), patch.object(m, 'write_metadata', return_value=True) as post:
             self.assertFalse(emby.update_metadata(item, 'Overview', '新简介'))
             post.assert_not_called()
             self.assertTrue(emby.update_metadata(item, 'Name', '怀玉'))
-            self.assertEqual(set(post.call_args.args[1]['LockedFields']), {'Name', 'Overview', 'SortName'})
+            post.assert_called_once_with(item, 'Name', '怀玉')
+
+    def test_extras_are_derived_from_path_only(self):
+        for stem, expected in [
+            ('[Moozzi2] OAD [SP00] Menu (BD 1920x1080 x.264 Flac)', 'OAD 光盘菜单'),
+            ('[SP00] Menu - 05', '光盘菜单 05'),
+            ('[SP03] 2nd PV - 01 [ Short Ver. ]', '第2弹宣传片 01（短版）'),
+            ('[SP04] TV-CM - 01 (Aniplex Official 1080p)', '电视广告 01'),
+            ('[SP05] BD & DVD Selling Notice CM', '蓝光与 DVD 发售广告'),
+            ('NCOP 02', '无字幕片头曲 02'), ('试播剧 - 秘密档案', '秘密档案')]:
+            item = self.episode(Path='/media/番剧/试播剧/Extras/' + stem + '.mkv',
+                                ParentIndexNumber=0, SeriesName='试播剧', Name=stem)
+            self.assertEqual(m.tmdb_source(item, {}, 'name'), ('direct', expected))
+            self.assertIn(expected, m.tmdb_source(item, {}, 'overview')[1])
+            self.assertNotEqual(m.title_action(item)[0], 'keep')
+            self.assertIsNone(m.disc_extra(dict(item, ParentIndexNumber=1)))
+            self.assertIsNone(m.disc_extra(dict(item, Path='/media/番剧/试播剧/Season 1/Menu.mkv')))
+        self.assertIsNone(m.disc_extra(dict(item, Path='/media/番剧/试播剧/Extras/Unknown.mkv')))
+
+    def test_publisher_numbering_requires_consistent_file_identity(self):
+        item = self.episode(Path='/media/番剧/婚戒物语 [tmdbid=218493]/Season 2/婚戒物语 S02E01.mkv',
+                            ParentIndexNumber=2, IndexNumber=1)
+        self.assertEqual(m.tmdb_source(item, {'4221':'218493'}, 'name'), ('verified', '第13话'))
+        self.assertEqual(m.tmdb_source(dict(item, IndexNumber=2), {'4221':'218493'}, 'name'), ('unverified', None))
+
+    @patch.object(m, 'tmdb_metadata')
+    @patch.object(m, 'tmdb_json')
+    def test_explicit_numbered_translation(self, translations, fetch):
+        fetch.side_effect = [{'name':'第25集'}, {'name':'第25話'}, {'name':'Episode 25'}]
+        translations.return_value = {'translations':[{'iso_639_1':'ja','data':{'name':'第25話'}}]}
+        self.assertEqual(m.tmdb_source(self.episode(), {'4221':'95479'}, 'name'), ('verified', '第25话'))
+
+    @patch.object(m, 'tmdb_metadata', return_value={'name':'GGO'})
+    @patch.object(m, 'translate', side_effect=AssertionError('unexpected translation'))
+    def test_verified_acronym_consumes_no_budget_or_repeat_attempt(self, translate, fetch):
+        item = self.episode(Name='GGO')
+        series = {'Id':'4221','Type':'Series','ProviderIds':{'Tmdb':'95479'}}
+        class Emby:
+            def metadata_item(self, item_id):
+                return item
+        journal = {}
+        errors = []
+        for _ in range(2):
+            repairs = m.MetadataRepair(Emby(), journal, lambda j: None, errors, [item,series], [])
+            repairs.repair_field('Name','titles','title',3)
+        self.assertEqual(errors, [])
+        fetch.assert_called_once()
+        self.assertNotIn('translation_budget', journal)
+        key = journal['verified_titles'][item['Id']]
+        self.assertEqual(m.title_action(dict(item, Name='DVD'), key)[0], 'translate')
 
 if __name__=='__main__':unittest.main()

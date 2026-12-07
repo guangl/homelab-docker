@@ -34,7 +34,7 @@ PLACEHOLDER = re.compile(r'^(?:第\s*\d+\s*[集话話]|Episode\s+\d+)$', re.I)
 FILENAME_TITLE = re.compile(r'\bS\d+E\d+\b|\b(?:Encode By|x26[45]|HEVC|BDRip|WEB-DL)\b|\[Judas\]', re.I)
 EPISODE_FILE = re.compile(r'(?:^|[ ._-])S(\d+)E(\d+)(?![\dEe]|[- ]E\d|[- ]\d)', re.I)
 TMDB_TAG = re.compile(r'\[tmdbid[=-](\d+)\]', re.I)
-METADATA_REVISION = 6
+METADATA_REVISION = 7
 EMBY_TIMEZONE = datetime.timezone(datetime.timedelta(hours=8))
 # TMDB alternate orders verified against Emby seasons. TMDB's primary order
 # places the regular episodes of these shows in one continuous season.
@@ -82,10 +82,63 @@ def overview_action(item, cached):
     return 'missing', None
 
 
-def title_action(item):
+# Only classify a narrowly identified bonus asset in a dedicated extras directory.
+DISC_LABEL = re.compile(
+    r'(?:^|\]\s*|\s+-\s+)(?P<oad>OAD\s+(?:\[SP\d+\]\s*)?)?'
+    r'(?P<kind>Menu|(?:\d+(?:st|nd|rd|th)\s+)?PV|TV[- ]CM|'
+    r'BD\s*&\s*DVD Selling Notice CM|NCOP|NCED)'
+    r'(?:\s*[- ]\s*(?P<number>\d+))?(?:\s*\[\s*(?P<short>Short Ver\.?)\s*\])?$',
+    re.I)
+DISC_NAMES = {'menu': '光盘菜单', 'tv-cm': '电视广告', 'tv cm': '电视广告',
+              'bd & dvd selling notice cm': '蓝光与 DVD 发售广告',
+              'ncop': '无字幕片头曲', 'nced': '无字幕片尾曲'}
+
+
+def disc_extra(item):
+    path = PurePosixPath(item.get('Path') or '')
+    series = item.get('SeriesName')
+    if (item.get('Type') != 'Episode' or not anime_path(item) or not series
+            or path.parent.name.casefold() not in ('extras', '特典', '映像特典')
+            or item.get('ParentIndexNumber') not in (None, 0)):
+        return None
+    stem = re.sub(r'\s*\([^()]*?(?:\d{3,4}[px]|x\.26[45]|flac|BDRip)[^()]*\)$',
+                  '', path.stem, flags=re.I).strip()
+    match = DISC_LABEL.search(stem)
+    if match:
+        kind = match['kind'].lower()
+        if kind.endswith('pv'):
+            order = re.match(r'\d+', kind)
+            name = ('第' + order[0] + '弹' if order else '') + '宣传片'
+        else:
+            name = DISC_NAMES[' '.join(kind.split())]
+        if match['oad']:
+            name = 'OAD ' + name
+        if match['number']:
+            name += ' ' + match['number']
+        if match['short']:
+            name += '（短版）'
+        return name, f'《{series}》的{name}影像。'
+    # Preserve a named Chinese bonus feature when the filename identifies its series.
+    if stem.startswith(series) and ' - ' in stem:
+        label = stem.rsplit(' - ', 1)[1]
+        if chinese(label) and re.fullmatch(r'[一-鿿]{2,32}', label):
+            return label, f'《{series}》收录的特典《{label}》。'
+    return None
+
+
+def verified_title_key(item, name):
+    return [item.get('Path'), item.get('SeriesId'), item.get('ProviderIds') or {},
+            item.get('ParentIndexNumber'), item.get('IndexNumber'), name]
+
+
+def title_action(item, verified=None):
     name = (item.get('Name') or '').strip()
     if item.get('Type') not in ('Episode', 'Movie'):
         return 'keep', name
+    if verified is not None and verified == verified_title_key(item, name):
+        return 'keep', name
+    if name == PurePosixPath(item.get('Path') or '').stem and disc_extra(item):
+        return 'translate', name
     if chinese(name) and not FILENAME_TITLE.search(name) and not placeholder(name):
         return 'keep', name
     return 'translate', name
@@ -105,7 +158,7 @@ def refresh_metadata_pending(journal, items):
             if stage == 'overview' and not chinese(item.get('Overview')):
                 continue
             if stage == 'title':
-                if title_action(item)[0] != 'keep':
+                if title_action(item, journal.get('verified_titles', {}).get(item_id))[0] != 'keep':
                     continue
                 title_rechecks.pop(item_id, None)
             if stage not in ('overview', 'title'):
@@ -213,19 +266,40 @@ def tmdb_metadata(route, expected, language):
 
 
 def tmdb_source(item, series_tmdb, field):
+    extra = disc_extra(item)
+    if extra:
+        return 'direct', extra[1 if field == 'overview' else 0]
     route = tmdb_route(item, series_tmdb)
     if route is None:
         return 'unverified', None
+    # The publisher numbers Wedding Rings II continuously, from 13 to 25.
+    # https://talesofweddingrings-anime.jp/story/episode25/
+    if (field == 'name' and series_tmdb.get(item.get('SeriesId')) == '218493'
+            and item.get('ParentIndexNumber') == 2 and 1 <= item['IndexNumber'] <= 13):
+        return 'verified', f"第{item['IndexNumber'] + 12}话"
     zh = (tmdb_metadata(*route, 'zh-CN').get(field) or '').strip()
     is_title = field in ('name', 'title')
     if chinese(zh) and (not is_title or not (placeholder(zh) or FILENAME_TITLE.search(zh))):
         return 'direct', zh
+    if is_title and re.fullmatch(r'[A-Z]{2,8}', zh):
+        return 'verified', zh
     original = (tmdb_metadata(*route, 'ja').get(field) or '').strip()
+    if is_title and re.fullmatch(r'[A-Z]{2,8}', original):
+        return 'verified', original
     if original and (not is_title or not (placeholder(original) or FILENAME_TITLE.search(original))):
         return 'translate', original
     english = (tmdb_metadata(*route, 'en').get(field) or '').strip()
+    if is_title and re.fullmatch(r'[A-Z]{2,8}', english):
+        return 'verified', english
     if english and (not is_title or not (placeholder(english) or FILENAME_TITLE.search(english))):
         return 'translate', english
+    if field == 'name' and placeholder(original):
+        translations = tmdb_json(route[0] + '/translations', 'ja')
+        for row in translations.get('translations', []):
+            recorded = (row.get('data') or {}).get('name') or ''
+            if (row.get('iso_639_1') == 'ja' and recorded == original
+                    and re.fullmatch(r'第\s*\d+\s*[話话集]', recorded)):
+                return 'verified', '第' + str(int(re.search(r'\d+', recorded)[0])) + '话'
     return 'missing', None
 
 
@@ -538,7 +612,8 @@ class MetadataRepair:
             }
             return False
         self.pending.pop(retry_key, None)
-        text = self.translated_text(field, cache_key, action, source)
+        verified = field == 'Name' and action == 'verified'
+        text = source if verified else self.translated_text(field, cache_key, action, source)
         if field == 'Overview' and item.get('Type') == 'Episode' and item.get('Overview'):
             # Recheck the title too when a fallback provider supplied the synopsis.
             self.title_rechecks[item_id] = True
@@ -546,6 +621,8 @@ class MetadataRepair:
         changed = False
         if field != 'Name' or item.get('Name') != text:
             changed = self.emby.update_metadata(item, field, text)
+        if verified and (changed or current.get('Name') == text):
+            self.journal.setdefault('verified_titles', {})[item_id] = verified_title_key(current, text)
         if field == 'Name':
             self.title_rechecks.pop(item_id, None)
         self.retries.pop(retry_key, None)
@@ -562,7 +639,7 @@ class MetadataRepair:
             if not anime_path(item) or self.retries.get(retry_key, 0) > time.time():
                 continue
             action, source = (overview_action(item, self.cached_overviews) if field == 'Overview'
-                              else title_action(item))
+                              else title_action(item, self.journal.get('verified_titles', {}).get(item['Id'])))
             if action == 'keep' and not (field == 'Name' and item['Id'] in self.title_rechecks):
                 self.pending.pop(retry_key, None)
                 continue
