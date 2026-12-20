@@ -1,0 +1,5 @@
+FROM ghcr.io/immich-app/immich-server:v4.0.0 AS client
+FROM homelab/sublarr:1.18.3-pg18-client
+COPY --from=client /usr/lib/postgresql/19/bin/ /usr/lib/postgresql/19/bin/
+COPY --from=client /usr/share/postgresql/19/ /usr/share/postgresql/19/
+RUN pg_dump --version | grep ' 19\.' && pg_restore --version | grep ' 19\.'

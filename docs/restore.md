@@ -23,9 +23,9 @@
 ## 私有配置与数据
 
 1. 复制根 `.env.example` 为 `.env`，权限设为 `600`，填写所有实际参数。原有 `.env` 不自动重写；更新时需补齐 `DNS_ROOT`、`APPRISE_USER`、`EMBY_API_KEY`、`IMMICH_API_KEY`、`UNIFI_API_KEY` 等当前字段。Glance 已统一使用根 `.env` 和 `EMBY_API_KEY`，不再使用旧 `dashboard/.env.glance`。
-2. 恢复 NAS `HOMELAB_ROOT`（默认 `/volume1/docker/homelab`）及 `MEDIA_ROOT`。将 `photos/templates/immich/postgresql.conf` 复制到 `HOMELAB_ROOT/photos/immich/postgresql.conf`，将 `notification/templates/` 的内容复制到 `HOMELAB_ROOT/notification/`。`media/workflow/` 中的服务脚本与补丁、`dashboard/glance/config/` 按相对路径复制到 `HOMELAB_ROOT`。保留已有配置，不能直接覆盖现网文件。
+2. 恢复 NAS `HOMELAB_ROOT`（默认 `/volume1/docker/homelab`）及 `MEDIA_ROOT`。将 `photos/templates/immich/postgresql.conf` 复制到 `HOMELAB_ROOT/photos/immich/postgresql19.conf`，将 `notification/templates/` 的内容复制到 `HOMELAB_ROOT/notification/`。`media/workflow/` 中的服务脚本与补丁、`dashboard/glance/config/` 按相对路径复制到 `HOMELAB_ROOT`。保留已有配置，不能直接覆盖现网文件。
 3. NAS 私有模板去掉 `.example` 后恢复真实参数：`media/templates/ani-rss/config.v2.json.example` → `media/ani-rss/config.v2.json`、`media/templates/qbittorrent/qBittorrent.conf.example` → `media/qbittorrent/config/qBittorrent.conf`。通知目标、登录信息、API key、token 均需自己的备份；qB 登录密码 hash 不能填明文密码。
-4. 从私有备份恢复 Emby、Sublarr、Ani-RSS、qBittorrent、Kuma、Apprise 的配置/数据库，以及 `photos/immich/data` 和 `photos/immich/postgres`。`DB_PASSWORD` 必须与现有数据库一致。不要对运行中的数据库目录作普通文件复制来代替一致性备份。
+4. 从私有备份恢复 Emby、Sublarr、Ani-RSS、qBittorrent、Kuma、Apprise 的配置/数据库，以及 `photos/immich/data` 和 `photos/immich/postgres19`（集群目录为 `19/docker`），创建供 UID 1026 写入的 `photos/immich/cache`。`IMMICH_DB_PASSWORD` 必须与现有数据库一致。不要对运行中的数据库目录作普通文件复制来代替一致性备份。
 5. Sublarr 将 `media/workflow/sublarr-overrides/` 中的 Python 补丁逐个挂载到容器，完整清单以 `media/media.yaml` 为准。不要省略补丁挂载或未经验证替换镜像。数据库非 root entrypoint、PostgreSQL 配置及 tmpfs 也按现网保留。
 6. Mac mini 恢复 `DNS_ROOT`（默认 `/Users/guang/dsh-data/homelab-migrate/network`）。默认 Compose 只恢复 OrbStack 中的 SmartDNS：将 `network/templates/` 中的 SmartDNS 配置及其 CA 文件和数据放到 `DNS_ROOT`，`smartdns.conf.example` 去掉后缀，填写私有代理入口 bootstrap 域名；不能保留 `REPLACE_`。SmartDNS 监听 `127.0.0.1:6053`，host 网络依赖当前 OrbStack 能力，迁移到其他运行时需重新核对。AdGuard Home 已由 macOS launchd 原生管理，监听 `:53`、管理界面 `:6200`，其程序、launchd plist、私有配置与过滤规则需单独备份和恢复；`current.sh` 不负责恢复或检查原生 AdGuard。旧 Docker AdGuard 的 `network.yaml` 和配置仅供显式旧版恢复。
 7. Mac mini 默认只需恢复 `ML_ROOT/model-cache` 等当前容器数据。NPM 已停用，HTTPS 应用入口由 NAS 的 DSM 反向代理承载，11 个域名/后端（含 HA、Metadata）见 [入口快照](entrypoints.md)，必须单独备份和恢复 DSM 反代规则、HTTP 转发选项及证书；不要将旧 `macmini/npm-proxy-hosts.json` 当作当前路由清单或 DSM 备份。仅在主动回退旧 NPM 时恢复 `NPM_ROOT/data/nginx-proxy-manager/{data,letsencrypt}`，并检查 80/443 端口和域名指向；该 JSON 不是 NPM 数据库备份。
@@ -37,7 +37,7 @@
 ### Home Assistant 和 C700
 
 - 从私有备份恢复 `HOMELAB_ROOT/homeassistant/config`，包括设备配置、`secrets.yaml`、`.storage`、自定义集成和仪表盘素材。将 `automation/homeassistant/xiaomi_oauth_mdns` 复制到 `config/custom_components/`，在 HA 配置中设置 `xiaomi_oauth_mdns.address` 为 NAS 的家庭网 IP。HA 当前 HTTPS 入口为 `ha.guangluo.top` → DSM → NAS `192.168.10.5:8123`；恢复时核实 DSM 后端反代的来源 IP，并仅信任实际反代 IP 的 `trusted_proxies`（需要时开启 `use_x_forwarded_for`），不擅自按推测覆盖 HA 私有 `configuration.yaml`。
-- 恢复 Immich PostgreSQL 实例内 HA 的专用数据库及用户。HA recorder 使用网桥地址 `172.30.154.2:5432`。在 PostgreSQL 的 `pg_hba.conf` 中仅为 HA 的角色与数据库允许来自网桥网关 `172.30.154.1/32` 的 SCRAM 认证。
+- 先恢复共享 PostgreSQL 19 实例的角色、权限与 Immich、Home Assistant、Sublarr、Hermes Ledger、MyMedia 五个数据库。跨大版本迁移需停写后导出并在新目录恢复，保留旧目录，核对各库行数和访问规则后再启动应用。HA recorder 使用网桥地址 `172.30.154.2:5432`。在 PostgreSQL 的 `pg_hba.conf` 中仅为 HA 的角色与数据库允许来自网桥网关 `172.30.154.1/32` 的 SCRAM 认证。
 - 从私有备份恢复 `HOMELAB_ROOT/homeassistant/go2rtc/go2rtc.yaml`，模板见 `homeassistant/templates`。将 C700 PTZ 定制二进制 `go2rtc-ptz-d0e26d1633a9` 放入同目录并保留执行权限，SHA-256 为 `2a4b5a28c0ddd290b1c92da8138f5a10f7d6a9a59aec1e7a6bae7cdf4cb5decf`。将可执行的 `automation/homeassistant/go2rtc-c700/run` 复制到 `HOMELAB_ROOT/homeassistant/integrations/go2rtc-c700/run`。go2rtc 在 HA 容器内启动，API 和 RTSP 分别使用 `19841` 和 `18557`。
 
 ### Collect Metadata
@@ -48,7 +48,7 @@
 - 从私有备份恢复 NAS `HOMELAB_ROOT/collect-metadata/.releases/20261122-automatic-scrape/` 下的 `pg-tls`、`config`、`output` 和 `events`。恢复 Collect Metadata 的私有 `.env`、`translation/bridge.env` 及 `translation/state`。参照 `collect-metadata/translation/bridge.env.example` 更新翻译地址并保留令牌。
 - Collect Metadata Web 镜像包含私有媒体 worker。恢复 `HOMELAB_ROOT/media/emby/private-metadata/` 下的 `emby-key`、`translation-model`、`portraits/portraits.py` 及 `synopsis-translation/{token,state}`。
 - 共享翻译服务由 Sublarr 启动，使用现有 Sublarr PostgreSQL 配置。将 [Collect Metadata 源码](https://github.com/guangl/collect-metadata) 中的 `tools/metadata_translation_bridge.py` 和 `tools/sublarr_runtime.py` 复制到 `HOMELAB_ROOT/metadata-translation/sublarr-runtime/`，从私有备份恢复相邻的 `episodes/{token,state}`。Collect Metadata、私有媒体和番剧任务各用独立令牌，无每日翻译额度。翻译端口 `7100` 仅通过 Docker 网络访问。
-- 恢复前加载 Compose 指定的 NAS 本地镜像 `homelab/collect-metadata:private-worker-20261122` 和 `homelab/sublarr:1.18.3-pg18-client`。Collect Metadata 仓库内含组合镜像的构建定义。
+- 恢复前加载 Compose 指定的 NAS 本地镜像 `homelab/collect-metadata:private-worker-20261122` 和 `homelab/sublarr:1.18.3-pg19-client`。若已有上一版 Sublarr 本地镜像，可从仓库根目录运行 `docker build -t homelab/sublarr:1.18.3-pg19-client - < media/Dockerfile.sublarr-pg19` 补齐 PG19 备份工具。Collect Metadata 仓库内含组合镜像的构建定义。
 - Sublarr 的 `search-one-query.py`、`wanted-search-process.py`、`mediaserver-jellyfin.py` 和 `scheduler-core.py` 从当前部署备份恢复到 `HOMELAB_ROOT/media/workflow/sublarr-overrides/`。
 
 ## 根环境配置
@@ -65,7 +65,7 @@
 | `DNS_ROOT` | Mac mini 上的 SmartDNS 容器数据目录；旧版 Docker AdGuard 数据也可能留在这里，但原生 AdGuard 须另行备份。 |
 | `NPM_ROOT` | 已停用的旧 NPM 数据目录，仅在显式恢复旧部署时使用。 |
 | `ML_ROOT` | Mac mini 上的 Immich 机器学习根目录，其下的 `model-cache` 保存下载的模型。 |
-| `DB_PASSWORD` | Immich 连接 PostgreSQL 所用的密码。恢复已有数据库时填原密码。 |
+| `IMMICH_DB_PASSWORD` | 兼容旧变量 `DB_PASSWORD`。Immich 连接 PostgreSQL 所用的密码。恢复已有数据库时填原密码。 |
 | `IMMICH_MACHINE_LEARNING_URL` | NAS 上的 Immich 访问机器学习服务的地址，默认指向 Mac mini 的 3003 端口。 |
 | `IMMICH_API_KEY` | Glance 读取 Immich 统计数据使用的密钥。 |
 | `EMBY_API_KEY` | Glance 读取 Emby 统计数据使用的密钥，宿主媒体脚本也会读取它。 |

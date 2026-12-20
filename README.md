@@ -2,6 +2,8 @@
 
 家庭实验室容器配置分布在 NAS 和 Mac mini。基础清单核验于 **2026-11-06（Asia/Shanghai）**，Home Assistant、C700 go2rtc 和 Collect Metadata 的编排核验于 **2026-11-22**。群晖 Document Viewer 由 DSM 套件管理。
 
+**2026-12-20**，NAS 共享数据库升级至 PostgreSQL 19，Immich 服务端与 Mac mini 机器学习服务同步升级至 4.0.0。Home Assistant Recorder 仍连接 `172.30.154.2:5432`。恢复数据库前请查看[恢复说明](docs/restore.md)。
+
 | 位置 | 内容 |
 | --- | --- |
 | `media/`、`photos/`、`dashboard/`、`monitoring/`、`notification/`、`automation/` | 媒体、照片、看板、监控、通知、自动更新 |

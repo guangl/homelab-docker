@@ -28,7 +28,7 @@
       url: https://photo.guangluo.top
       icon: si:immich
       hide: false
-    homeassistant:
+    home-assistant:
       name: Home Assistant
       description: 家庭设备、自动化、用电监测与摄像头
       url: https://ha.guangluo.top/family-home/overview
@@ -72,12 +72,12 @@
       name: Sublarr 字幕
       description: 剧集字幕搜索、下载与元数据翻译
       hide: false
-    immich-database:
+    postgres:
       icon: si:postgresql
-      name: Immich PostgreSQL
-      description: Immich 照片库的 PostgreSQL 数据库
+      name: PostgreSQL 19
+      description: Immich、Home Assistant 等服务的共享数据库
       hide: false
-    immich-redis:
+    valkey:
       icon: mdi:memory
       name: Immich Valkey
       description: Immich 的缓存与任务队列

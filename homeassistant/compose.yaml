@@ -1,7 +1,8 @@
 name: homeassistant
 services:
   homeassistant:
-    container_name: homeassistant
+    container_name: home-assistant
+    # Recorder 使用 photos/photos.yaml 的 PostgreSQL 19，地址为 172.30.154.2:5432。
     image: ghcr.io/home-assistant/home-assistant:2026.11.2
     network_mode: host
     restart: unless-stopped

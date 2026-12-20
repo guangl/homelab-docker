@@ -122,7 +122,7 @@ services:
       METADATA_TRANSLATION_PRIVATE_USAGE_DB: /state/private/translation.db
       METADATA_TRANSLATION_EPISODE_TOKEN_FILE: /run/secrets/episode-token
       METADATA_TRANSLATION_EPISODE_USAGE_DB: /state/episodes/translation.db
-    image: homelab/sublarr:1.18.3-pg18-client
+    image: homelab/sublarr:1.18.3-pg19-client
     pull_policy: never
     labels:
       com.centurylinklabs.watchtower.enable: 'false'
