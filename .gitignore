@@ -23,6 +23,7 @@ collect-metadata/pg-tls/
 collect-metadata/translation/bridge.env
 collect-metadata/translation/state/
 collect-metadata/db.env
+media/mymedia/
 media/ani-rss/
 media/qbittorrent/
 media/sublarr/

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | photos/photos.yaml | immich-server、immich-database、immich-redis | homelab_application |
 | homeassistant/compose.yaml | homeassistant | homeassistant |
-| media/media.yaml | ani-rss、qbittorrent、media-sublarr、media-emby | homelab_application |
+| media/media.yaml | ani-rss、qbittorrent、media-sublarr、media-emby、mymedia | homelab_application |
 | collect-metadata/compose.yaml | collect-metadata-web-1 | collect-metadata |
 | dashboard/dashboard.yaml | glance | homelab_maintenance |
 | monitoring/monitoring.yaml | glances、uptime-kuma | homelab_maintenance |
@@ -19,6 +19,10 @@
 | macmini/collect-metadata.yaml | collect-metadata-db-1 | collect-metadata |
 
 文件按功能目录归档，Mac mini 配置集中在 `macmini/`。Home Assistant 和 Collect Metadata Web 已属于 NAS 默认恢复清单；Collect Metadata PostgreSQL 属于 Mac mini 默认恢复清单。`docs/entrypoints-2026-11-23.json` 是已核对入口的静态核查清单，**不能**直接导入 DSM，也不包含证书、DSM 路由高级选项及任何私密认证。同主机有多个文件共用项目名，禁止 `--remove-orphans`；NAS 与 Mac mini 不能合并到同一 Docker 主机。`docs/inventory.json` 保留合并前的盘点记录。恢复时以本页和当前 Compose 文件为准。NAS 的两个 Document Viewer 容器由 DSM 套件管理，恢复套件即可，不手工创建。
+
+## MyMedia 恢复
+
+按 [媒体服务说明](../media/README.md) 导入 GitHub 候选版的校验镜像，恢复独立的 mymedia 数据库、运行目录及根 .env 中的 MYMEDIA 配置。先确认共享 PostgreSQL、Redis 和字幕翻译服务可用。不要让新旧两个实例同时写库。
 
 ## 私有配置与数据
 

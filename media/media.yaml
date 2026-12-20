@@ -302,6 +302,104 @@ services:
       target: /media/剧场版
       bind:
         create_host_path: false
+  mymedia:
+    container_name: mymedia
+    image: homelab/mymedia:1.0.0-rc.1
+    pull_policy: never
+    restart: unless-stopped
+    user: "65532:65532"
+    group_add: ["497531", "100"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    environment:
+      TMPDIR: /work
+      MYMEDIA_DATABASE_URL: ${MYMEDIA_DATABASE_URL:?请在根 .env 中设置 MYMEDIA_DATABASE_URL}
+      MYMEDIA_TRANSLATION_TOKEN: ${MYMEDIA_TRANSLATION_TOKEN:?请在根 .env 中设置 MYMEDIA_TRANSLATION_TOKEN}
+      MYMEDIA_TRANSLATION_URL: http://metadata-translation-shared:7100
+      MYMEDIA_SUBTITLE_INBOX: /subtitle-inbox
+      MYMEDIA_WHISPER_MODEL: /models/whisper-tiny-v1.bin
+      MYMEDIA_TMDB_API_KEY: ${MYMEDIA_TMDB_API_KEY:-}
+      MYMEDIA_ANIME_SYNC: "1"
+      MYMEDIA_BANGUMI_TOKEN: ${MYMEDIA_BANGUMI_TOKEN:-}
+      MYMEDIA_QBITTORRENT_URL: ${MYMEDIA_QBITTORRENT_URL:-}
+      MYMEDIA_QBITTORRENT_USERNAME: ${MYMEDIA_QBITTORRENT_USERNAME:-}
+      MYMEDIA_QBITTORRENT_PASSWORD: ${MYMEDIA_QBITTORRENT_PASSWORD:-}
+      MYMEDIA_MEDIA_ROOT: /media
+      MYMEDIA_DATA_DIR: /var/lib/mymedia
+      MYMEDIA_CACHE_DIR: /cache
+      MYMEDIA_REDIS_URL: redis://immich-redis:6379/12
+      MYMEDIA_CACHE_CANDIDATES: "1"
+      MYMEDIA_REDIS_MEMORY_BUDGET: "268435456"
+      MYMEDIA_BIND: 0.0.0.0:8787
+      MYMEDIA_SCAN_TIMEOUT_SECONDS: "21600"
+      MYMEDIA_AUTO_CAPTION_REVIEW: "1"
+    ports:
+      - "${MYMEDIA_HOST_IP:-127.0.0.1}:8787:8787"
+    networks:
+      homelab_application_default: null
+      collect_metadata_translation: null
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8787; printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3; grep -q '^HTTP/1.[01] 200' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    volumes:
+    - type: bind
+      source: ${HOMELAB_ROOT:-/volume1/docker/homelab}/media/mymedia/data
+      target: /var/lib/mymedia
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${HOMELAB_ROOT:-/volume1/docker/homelab}/media/mymedia/cache
+      target: /cache
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${HOMELAB_ROOT:-/volume1/docker/homelab}/media/mymedia/tmp
+      target: /work
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${HOMELAB_ROOT:-/volume1/docker/homelab}/media/mymedia/models
+      target: /models
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${HOMELAB_ROOT:-/volume1/docker/homelab}/media/mymedia/subtitle-inbox
+      target: /subtitle-inbox
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${MEDIA_ROOT:-/volume1/homes/guangluo/entertainments}/Media/番剧
+      target: /media/番剧
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${MEDIA_ROOT:-/volume1/homes/guangluo/entertainments}/Media/剧场版
+      target: /media/剧场版
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${MEDIA_ROOT:-/volume1/homes/guangluo/entertainments}/Media/电影
+      target: /media/电影
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${MEDIA_ROOT:-/volume1/homes/guangluo/entertainments}/Media/电视剧
+      target: /media/电视剧
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${MEDIA_ROOT:-/volume1/homes/guangluo/entertainments}/Media/${MYMEDIA_PRIVATE_DIR:?请在根 .env 中设置 MYMEDIA_PRIVATE_DIR}
+      target: /media/${MYMEDIA_PRIVATE_DIR:?请在根 .env 中设置 MYMEDIA_PRIVATE_DIR}
+      bind:
+        create_host_path: false
 networks:
   homelab_application_default:
     name: homelab_application_default
