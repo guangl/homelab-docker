@@ -22,6 +22,8 @@
 
 ## MyMedia 恢复
 
+MyMedia 的 HTTPS 入口是 2026-11-23 快照之后新增的。按媒体服务说明单独恢复 DSM 反代、主网访问控制和 Mac mini DNS 重写。
+
 按 [媒体服务说明](../media/README.md) 导入 GitHub 候选版的校验镜像，恢复独立的 mymedia 数据库、运行目录及根 .env 中的 MYMEDIA 配置。先确认共享 PostgreSQL、Redis 和字幕翻译服务可用。不要让新旧两个实例同时写库。
 
 ## 私有配置与数据
