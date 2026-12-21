@@ -304,7 +304,7 @@ services:
         create_host_path: false
   mymedia:
     container_name: mymedia
-    image: homelab/mymedia:1.0.0-rc.1
+    image: homelab/mymedia:1.0.0-rc.2
     pull_policy: never
     restart: unless-stopped
     user: "65532:65532"

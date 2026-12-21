@@ -10,7 +10,7 @@ Mac 和 iPhone 的服务地址为 [https://mymedia.guangluo.top](https://mymedia
 
 配置在 `media/media.yaml`，使用共享项目 homelab_application。根 `.env` 权限为 600。按 `.env.example` 配置 NAS 地址、独立数据库连接、翻译令牌及私有媒体子目录名。不要把实际凭据、镜像包、数据库和应用数据放进 Git。
 
-从 [MyMedia 候选版](https://github.com/guangl/my-media/releases/tag/v1.0.0-rc.1) 下载 Linux amd64 归档，核对 GitHub 的 SHA-256 摘要。用 `docker load -i MyMedia-1.0.0-rc.1-linux-amd64.tar.gz` 导入，核实 `my-media:m3` 的 OCI revision 与标签提交相同后执行 `docker tag my-media:m3 homelab/mymedia:1.0.0-rc.1`。镜像按版本保留在本机，恢复脚本不会拉取同名公共镜像。
+从 [MyMedia 候选版](https://github.com/guangl/my-media/releases/tag/v1.0.0-rc.2) 下载 Linux amd64 归档，核对 GitHub 的 SHA-256 摘要。用 `docker load -i MyMedia-1.0.0-rc.2-linux-amd64.tar.gz` 导入，核实 `my-media:m3` 的 OCI revision 与标签提交相同后执行 `docker tag my-media:m3 homelab/mymedia:1.0.0-rc.2`。镜像按版本保留在本机，恢复脚本不会拉取同名公共镜像。
 
 在 `HOMELAB_ROOT/media/mymedia/` 预建下列目录，容器 UID 65532 必须能穿过挂载目录并按需读写。原始视频仍从 `MEDIA_ROOT/Media/` 的各子目录挂载，保留现有媒体库的容器路径。
 
