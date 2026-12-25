@@ -69,3 +69,5 @@ outputs/
 
 # NAS-only service credentials and dependencies
 monitoring/prom-stack/private/
+photos/lan-login/node_modules/
+photos/lan-login/private/

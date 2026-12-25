@@ -1,0 +1,1 @@
+{"name":"immich-home-login","private":true,"type":"module","dependencies":{"oidc-provider":"9.16.3"}}
