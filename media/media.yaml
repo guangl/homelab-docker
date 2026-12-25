@@ -304,11 +304,11 @@ services:
         create_host_path: false
   mymedia:
     container_name: mymedia
-    image: homelab/mymedia:1.0.0-rc.2
+    image: homelab/mymedia:local-20261221-catalog
     pull_policy: never
     restart: unless-stopped
-    user: "65532:65532"
-    group_add: ["497531", "100"]
+    user: "1026:100"
+    group_add: ["497531"]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -336,6 +336,7 @@ services:
       MYMEDIA_BIND: 0.0.0.0:8787
       MYMEDIA_SCAN_TIMEOUT_SECONDS: "21600"
       MYMEDIA_AUTO_CAPTION_REVIEW: "1"
+      MYMEDIA_AUTO_IMPORT: "1"
     ports:
       - "${MYMEDIA_HOST_IP:-127.0.0.1}:8787:8787"
     networks:

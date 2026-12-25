@@ -10,9 +10,9 @@ Mac 和 iPhone 的服务地址为 [https://mymedia.guangluo.top](https://mymedia
 
 配置在 `media/media.yaml`，使用共享项目 homelab_application。根 `.env` 权限为 600。按 `.env.example` 配置 NAS 地址、独立数据库连接、翻译令牌及私有媒体子目录名。不要把实际凭据、镜像包、数据库和应用数据放进 Git。
 
-从 [MyMedia 候选版](https://github.com/guangl/my-media/releases/tag/v1.0.0-rc.2) 下载 Linux amd64 归档，核对 GitHub 的 SHA-256 摘要。用 `docker load -i MyMedia-1.0.0-rc.2-linux-amd64.tar.gz` 导入，核实 `my-media:m3` 的 OCI revision 与标签提交相同后执行 `docker tag my-media:m3 homelab/mymedia:1.0.0-rc.2`。镜像按版本保留在本机，恢复脚本不会拉取同名公共镜像。
+当前 NAS 使用本地构建的 `homelab/mymedia:local-20261221-catalog`，基于 rc.3，数据库版本 18。恢复时用 `docker load` 导入同版本的本地镜像备份，并一并恢复 PostgreSQL 数据库及下表中的 data 目录。影片 JSON、图片、人物资料和轨道信息缓存在 `data/metadata/`，已开启 `MYMEDIA_AUTO_IMPORT=1`，私有电影按文件名自动建目录，简体外挂字幕存放在 `data/sub/`，新导入的字幕原件保存在 `data/sub-original/`。
 
-在 `HOMELAB_ROOT/media/mymedia/` 预建下列目录，容器 UID 65532 必须能穿过挂载目录并按需读写。原始视频仍从 `MEDIA_ROOT/Media/` 的各子目录挂载，保留现有媒体库的容器路径。
+在 `HOMELAB_ROOT/media/mymedia/` 预建下列目录，MyMedia 使用 NAS 用户 guangluo（1026:100）和附加组 497531 运行。迁移时先停止服务，将下表五个目录及其内容中原属 UID 65532 的文件和目录移交给 1026:100，保留原权限。原始视频仍从 `MEDIA_ROOT/Media/` 的各子目录挂载，保留现有媒体库的容器路径。
 
 | 目录 | 容器路径 | 用途 |
 | --- | --- | --- |
