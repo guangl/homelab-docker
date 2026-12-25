@@ -1,0 +1,13 @@
+  - job_name: mymedia
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['192.168.10.5:8787']
+        labels: {instance: mymedia}
+  - job_name: mymedia-summary
+    scrape_interval: 1m
+    scrape_timeout: 15s
+    static_configs:
+      - targets: ['mymedia-summary:9137']
+        labels: {instance: mymedia}

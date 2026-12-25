@@ -1,0 +1,30 @@
+- type: html
+  title: 服务器与网络
+  title-url: https://top.guangluo.top/d/home-servers
+  source: |
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:14px">
+      <iframe title="主机 CPU 使用率" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-servers/_?orgId=1&amp;panelId=1&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="主机网络吞吐" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-servers/_?orgId=1&amp;panelId=6&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="群晖内存" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-servers/_?orgId=1&amp;panelId=3&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="UniFi WAN 吞吐" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-servers/_?orgId=1&amp;panelId=9&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+    </div>
+- type: html
+  title: MyMedia
+  title-url: https://top.guangluo.top/d/home-mymedia
+  source: |
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:14px">
+      <iframe title="后台任务" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-mymedia/_?orgId=1&amp;panelId=21&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="常驻内存" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-mymedia/_?orgId=1&amp;panelId=38&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="SQL 查询速率" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-mymedia/_?orgId=1&amp;panelId=31&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="播放输出" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-mymedia/_?orgId=1&amp;panelId=27&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+    </div>
+- type: html
+  title: 家庭传感器
+  title-url: https://top.guangluo.top/d/home-infrastructure
+  source: |
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:14px">
+      <iframe title="室内温度" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-infrastructure/_?orgId=1&amp;panelId=13&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="室内相对湿度" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-infrastructure/_?orgId=1&amp;panelId=14&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="实时功率" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-infrastructure/_?orgId=1&amp;panelId=15&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="今日用电量" loading="lazy" style="border:0;width:100%;height:330px" src="https://top.guangluo.top/d-solo/home-infrastructure/_?orgId=1&amp;panelId=16&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+    </div>

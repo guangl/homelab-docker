@@ -3,9 +3,9 @@
   cache: 1m
   show-failing-only: true
   sites:
-    - title: Emby 影音
-      url: https://movie.guangluo.top
-      check-url: http://192.168.10.5:6100/emby/System/Info/Public
+    - title: MyMedia 影音
+      url: https://mymedia.guangluo.top
+      check-url: http://192.168.10.5:8787/healthz
       icon: mdi:play-box
     - title: Immich 相册
       url: https://photo.guangluo.top
@@ -15,11 +15,6 @@
       url: https://ha.guangluo.top/family-home/overview
       check-url: https://ha.guangluo.top/manifest.json
       icon: si:homeassistant
-    - title: Collect Metadata
-      url: http://192.168.10.5:18080/
-      check-url: http://192.168.10.5:18080/readyz
-      alt-status-codes: [204]
-      icon: mdi:movie-search-outline
     - title: 动漫订阅
       url: https://anime.guangluo.top
       check-url: http://192.168.10.5:6101
@@ -32,10 +27,10 @@
       url: https://monitor.guangluo.top
       check-url: http://192.168.10.5:6003/dashboard
       icon: si:uptimekuma
-    - title: NAS 资源
-      url: https://top.guangluo.top
-      check-url: http://192.168.10.5:6002
-      icon: mdi:server
+    - title: Grafana
+      url: https://top.guangluo.top/d/home-servers
+      check-url: http://grafana:3000/api/health
+      icon: si:grafana
     - title: AdGuard Home
       url: https://adguard.guangluo.top
       check-url: http://192.168.10.4:6200
@@ -48,7 +43,3 @@
       url: http://192.168.10.4:3003
       check-url: http://192.168.10.4:3003/ping
       icon: si:immich
-    - title: 番剧补全状态
-      url: https://home.guangluo.top/homelab
-      check-url: http://collect-metadata-status:7099/healthz
-      icon: mdi:translate

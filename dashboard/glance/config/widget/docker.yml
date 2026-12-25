@@ -1,13 +1,14 @@
 - type: docker-containers
-  title: NAS 容器状态
+  title: 依赖
   hide-by-default: true
   format-container-names: true
   running-only: false
   containers:
-    media-emby:
-      name: Emby
+    mymedia:
+      id: mymedia
+      name: MyMedia
       description: 影音库与观看进度
-      url: https://movie.guangluo.top
+      url: https://mymedia.guangluo.top
       icon: mdi:play-box
       hide: false
     ani-rss:
@@ -18,33 +19,29 @@
       hide: false
     qbittorrent:
       name: qBittorrent
-      description: 独立地址 192.168.10.6 的下载服务
+      description: 下载管理
       url: https://download.guangluo.top
       icon: si:qbittorrent
       hide: false
     immich-server:
+      id: immich-server
       name: Immich
-      description: 照片与视频备份；机器学习运行在 Mac mini
+      description: 照片与视频备份
       url: https://photo.guangluo.top
       icon: si:immich
       hide: false
     home-assistant:
       name: Home Assistant
-      description: 家庭设备、自动化、用电监测与摄像头
+      description: 家庭设备与自动化
       url: https://ha.guangluo.top/family-home/overview
       icon: si:homeassistant
       hide: false
-    collect-metadata-web-1:
-      name: Collect Metadata
-      description: 影视元数据检索、Emby 同步与私有媒体入库
-      url: http://192.168.10.5:18080/
-      icon: mdi:movie-search-outline
-      hide: false
-    glances:
-      name: Glances
-      description: NAS 资源监控
-      url: https://top.guangluo.top
-      icon: mdi:server
+    grafana:
+      id: grafana
+      name: Grafana
+      description: 服务器、网络与家庭传感器
+      url: https://top.guangluo.top/d/home-servers
+      icon: si:grafana
       hide: false
     uptime-kuma:
       name: Uptime Kuma
@@ -60,25 +57,42 @@
     watchtower:
       icon: mdi:package-up
       name: Watchtower
-      description: 自动拉取新镜像并更新容器
+      description: 容器镜像自动更新
       hide: false
     apprise:
       icon: mdi:bell-ring-outline
       name: Apprise 通知
-      description: 将 NAS 告警与媒体事件发到 Telegram
-      hide: false
-    media-sublarr:
-      icon: mdi:subtitles-outline
-      name: Sublarr 字幕
-      description: 剧集字幕搜索、下载与元数据翻译
+      description: 家庭服务通知
       hide: false
     postgres:
-      icon: si:postgresql
-      name: PostgreSQL 19
-      description: Immich、Home Assistant 等服务的共享数据库
+      parent: immich-server
+      name: PostgreSQL
       hide: false
     valkey:
-      icon: mdi:memory
-      name: Immich Valkey
-      description: Immich 的缓存与任务队列
+      parent: immich-server
+      name: Valkey
+      hide: false
+    mymedia-translation:
+      parent: mymedia
+      name: MyMedia 翻译
+      hide: false
+    home-assistant-archive:
+      parent: grafana
+      name: 传感器历史归档
+      hide: false
+    prometheus:
+      parent: grafana
+      name: Prometheus
+      hide: false
+    node-exporter:
+      parent: grafana
+      name: Node Exporter
+      hide: false
+    blackbox-exporter:
+      parent: grafana
+      name: Blackbox Exporter
+      hide: false
+    mymedia-summary:
+      parent: grafana
+      name: MyMedia 汇总采集
       hide: false

@@ -1,0 +1,7 @@
+- name: Grafana
+  slug: grafana
+  show-mobile-header: true
+  columns:
+    - size: full
+      widgets:
+        - $include: widget/grafana_panels.yml

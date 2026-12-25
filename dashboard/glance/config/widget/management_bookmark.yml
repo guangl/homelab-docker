@@ -5,8 +5,12 @@
       links:
         - title: DSM
           url: https://nas.guangluo.top
-        - title: CPU / 内存 / 磁盘（Glances）
-          url: https://top.guangluo.top
+        - title: Grafana 家庭传感器
+          url: https://top.guangluo.top/d/home-infrastructure
+        - title: Grafana MyMedia 监控
+          url: https://top.guangluo.top/d/home-mymedia
+        - title: Grafana 服务器与网络
+          url: https://top.guangluo.top/d/home-servers
         - title: Uptime Kuma 历史与告警
           url: https://monitor.guangluo.top
     - title: Mac mini 与网络

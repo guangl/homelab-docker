@@ -1,0 +1,2451 @@
+{
+  "uid": "home-mymedia",
+  "title": "MyMedia · 媒体库与服务运行",
+  "tags": [
+    "homelab",
+    "MyMedia"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "title": "服务采集",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"mymedia\"}",
+          "legendFormat": "服务采集",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "正常",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "失败",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 2,
+      "title": "汇总采集",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"mymedia-summary\"}",
+          "legendFormat": "汇总采集",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "正常",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "失败",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "title": "连续运行",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_uptime_seconds{job=\"mymedia-summary\"}",
+          "legendFormat": "连续运行",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "title": "媒体库",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_libraries{job=\"mymedia-summary\"}",
+          "legendFormat": "媒体库",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "title": "电影",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_movies{job=\"mymedia-summary\"}",
+          "legendFormat": "电影",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 6,
+      "title": "剧集",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_series{job=\"mymedia-summary\"}",
+          "legendFormat": "剧集",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 7,
+      "title": "单集",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_episodes{job=\"mymedia-summary\"}",
+          "legendFormat": "单集",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 8,
+      "title": "文件",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_files{job=\"mymedia-summary\"}",
+          "legendFormat": "文件",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 9,
+      "title": "近 24 小时新增",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_recent{job=\"mymedia-summary\"}",
+          "legendFormat": "近 24 小时新增",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 10,
+      "title": "媒体容量",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_bytes{job=\"mymedia-summary\"}",
+          "legendFormat": "媒体容量",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 11,
+      "title": "近 24 小时任务失败或中断",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_jobs_failed{job=\"mymedia-summary\"}",
+          "legendFormat": "近 24 小时任务失败或中断",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 12,
+      "title": "近 24 小时扫描失败",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_scan_failed{job=\"mymedia-summary\"}",
+          "legendFormat": "近 24 小时扫描失败",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 13,
+      "title": "媒体库 · 馆藏与文件质量",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 14,
+      "title": "馆藏规模",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_works{job=\"mymedia-summary\"}",
+          "legendFormat": "作品",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_summary_seasons{job=\"mymedia-summary\"}",
+          "legendFormat": "季",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "mymedia_summary_episodes{job=\"mymedia-summary\"}",
+          "legendFormat": "单集",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "expr": "mymedia_summary_files{job=\"mymedia-summary\"}",
+          "legendFormat": "文件",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "媒体总时长",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_seconds{job=\"mymedia-summary\"}",
+          "legendFormat": "时长",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "title": "媒体检查",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_gaps{job=\"mymedia-summary\"}",
+          "legendFormat": "缺集",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_summary_duplicates{job=\"mymedia-summary\"}",
+          "legendFormat": "重复副本",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "mymedia_summary_unmatched{job=\"mymedia-summary\"}",
+          "legendFormat": "未匹配",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "expr": "mymedia_summary_offline{job=\"mymedia-summary\"}",
+          "legendFormat": "离线目录",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "E",
+          "expr": "mymedia_summary_unavailable{job=\"mymedia-summary\"}",
+          "legendFormat": "不可用",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "F",
+          "expr": "mymedia_summary_problems{job=\"mymedia-summary\"}",
+          "legendFormat": "异常",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "title": "视频与字幕",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_hdr{job=\"mymedia-summary\"}",
+          "legendFormat": "HDR",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_summary_no_chinese{job=\"mymedia-summary\"}",
+          "legendFormat": "无中文轨标记",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "title": "视频编码",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_codecs{job=\"mymedia-summary\"}",
+          "legendFormat": "{{format}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "title": "分辨率",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_pixels{job=\"mymedia-summary\"}",
+          "legendFormat": "{{format}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "title": "后台任务 · 扫描与入库",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 21,
+      "title": "后台任务",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_jobs_running{job=\"mymedia-summary\"}",
+          "legendFormat": "执行中",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_summary_jobs_waiting{job=\"mymedia-summary\"}",
+          "legendFormat": "等待",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "mymedia_summary_jobs_failed{job=\"mymedia-summary\"}",
+          "legendFormat": "近24小时失败或中断",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "title": "扫描状态",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_active_scans{job=\"mymedia\"}",
+          "legendFormat": "活动",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_summary_scan_waiting{job=\"mymedia-summary\"}",
+          "legendFormat": "排队",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "mymedia_summary_scan_failed{job=\"mymedia-summary\"}",
+          "legendFormat": "近 24 小时失败",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "expr": "mymedia_task_streams{job=\"mymedia\"}",
+          "legendFormat": "任务流",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "title": "文件处理速率",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_file_probes_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "探测",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(mymedia_file_hashes_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "哈希",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "rate(mymedia_files_ingested_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "入库",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "title": "扫描领取速率",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 42,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_scans_claimed_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "领取",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "title": "每次扫描平均排队 · 有领取时",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 42,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_queue_wait_milliseconds_total{job=\"mymedia\"}[2m]) / (rate(mymedia_scans_claimed_total{job=\"mymedia\"}[2m]) > 0)",
+          "legendFormat": "平均等待",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "title": "播放与接口",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 27,
+      "title": "播放输出",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_playback_bytes_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "输出",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "title": "RPC 请求",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 51,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_rpc_requests_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "请求",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "title": "RPC 平均响应头耗时 · 有请求时",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 51,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_rpc_headers_microseconds_total{job=\"mymedia\"}[2m]) / (rate(mymedia_rpc_requests_total{job=\"mymedia\"}[2m]) > 0) / 1000",
+          "legendFormat": "平均耗时",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "title": "数据库与搜索索引",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 31,
+      "title": "SQL 查询速率",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_sql_queries_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "全部",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(mymedia_sql_over_15ms_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "超过 15 ms",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "title": "连接池获取速率",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_pool_checkouts_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "获取",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "title": "平均获取连接等待",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_pool_wait_microseconds_total{job=\"mymedia\"}[2m]) / (rate(mymedia_pool_checkouts_total{job=\"mymedia\"}[2m]) > 0) / 1000",
+          "legendFormat": "平均等待",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 34,
+      "title": "索引操作",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_indexed_searches_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "查询",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(mymedia_search_rebuilds_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "重建",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 35,
+      "title": "索引位置",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_search_position{job=\"mymedia\"}",
+          "legendFormat": "当前位置",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_search_rebuild_position{job=\"mymedia\"}",
+          "legendFormat": "重建位置",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 36,
+      "title": "服务资源与存储",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 37,
+      "title": "CPU 核心用量",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(mymedia_cpu_seconds_total{job=\"mymedia\"}[2m])",
+          "legendFormat": "核",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 38,
+      "title": "常驻内存",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 77,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_resident_bytes{job=\"mymedia\"}",
+          "legendFormat": "当前",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_peak_resident_bytes{job=\"mymedia\"}",
+          "legendFormat": "峰值",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 39,
+      "title": "子进程",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 77,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_subprocesses{job=\"mymedia\"}",
+          "legendFormat": "进程",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 40,
+      "title": "缓存与数据库",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_cache_bytes{job=\"mymedia\"}",
+          "legendFormat": "缓存",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_summary_database_bytes{job=\"mymedia-summary\"}",
+          "legendFormat": "数据库",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 41,
+      "title": "数据卷",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 85,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_disk_free_bytes{job=\"mymedia-summary\"}",
+          "legendFormat": "可用",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "mymedia_summary_disk_total_bytes{job=\"mymedia-summary\"}",
+          "legendFormat": "总量",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 42,
+      "title": "数据库结构版本",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "home-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 85,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "mymedia_summary_schema{job=\"mymedia-summary\"}",
+          "legendFormat": "版本",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "home-prom"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "MyMedia 管理",
+      "url": "https://mymedia.guangluo.top",
+      "icon": "dashboard"
+    },
+    {
+      "type": "link",
+      "title": "服务器与网络",
+      "url": "/d/home-servers",
+      "icon": "dashboard"
+    },
+    {
+      "type": "link",
+      "title": "家庭传感器",
+      "url": "/d/home-infrastructure",
+      "icon": "dashboard"
+    }
+  ]
+}

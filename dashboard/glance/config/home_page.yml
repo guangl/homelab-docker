@@ -19,4 +19,4 @@
       widgets:
         - $include: widget/calendar.yml
         - $include: widget/air_quality.yml
-        - $include: widget/emby.yml
+        - $include: widget/mymedia.yml

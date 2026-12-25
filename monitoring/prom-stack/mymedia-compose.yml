@@ -1,0 +1,18 @@
+name: homelab_mymedia_metrics
+services:
+  mymedia-summary:
+    image: python:3.11-slim-bookworm@sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd
+    container_name: mymedia-summary
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    command: ["python", "-IB", "/summary.py"]
+    volumes:
+      - ./mymedia-summary.py:/summary.py:ro
+networks:
+  default:
+    external: true
+    name: homelab_metrics_default

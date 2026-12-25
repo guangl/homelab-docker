@@ -1,0 +1,24 @@
+- type: custom-api
+  title: MyMedia 影音库
+  title-url: https://mymedia.guangluo.top
+  cache: 5m
+  url: http://192.168.10.5:8787/manage/summary
+  template: |-
+    {{ if and (eq .Response.StatusCode 200) (.JSON.Exists "libraries.#") }}
+    {{ $movies := 0 }}
+    {{ $series := 0 }}
+    {{ $episodes := 0 }}
+    {{ range .JSON.Array "libraries" }}
+      {{ if eq (.String "kind") "movie" }}
+        {{ $movies = add $movies (.Int "works") }}
+      {{ else }}
+        {{ $series = add $series (.Int "works") }}
+      {{ end }}
+      {{ $episodes = add $episodes (.Int "episodes") }}
+    {{ end }}
+    <div class="flex justify-between text-center">
+      <div><div class="color-highlight size-h3">{{ $movies | formatNumber }}</div><div class="size-h6">电影</div></div>
+      <div><div class="color-highlight size-h3">{{ $series | formatNumber }}</div><div class="size-h6">剧集</div></div>
+      <div><div class="color-highlight size-h3">{{ $episodes | formatNumber }}</div><div class="size-h6">单集</div></div>
+    </div>
+    {{ else }}<p>MyMedia 影音统计暂不可用。</p>{{ end }}

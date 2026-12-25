@@ -10,6 +10,7 @@
       widgets:
         - $include: widget/service_monitor.yml
         - $include: widget/macmini.yml
+        - $include: widget/grafana_preview.yml
         - $include: widget/docker.yml
     - size: small
       widgets:

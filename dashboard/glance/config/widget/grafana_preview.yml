@@ -1,0 +1,8 @@
+- type: html
+  title: Grafana · 查看全部面板
+  title-url: /grafana
+  source: |
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px">
+      <iframe title="主机 CPU 使用率" loading="lazy" style="border:0;width:100%;height:245px" src="https://top.guangluo.top/d-solo/home-servers/_?orgId=1&amp;panelId=1&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+      <iframe title="主机网络吞吐" loading="lazy" style="border:0;width:100%;height:245px" src="https://top.guangluo.top/d-solo/home-servers/_?orgId=1&amp;panelId=6&amp;from=now-1h&amp;to=now&amp;refresh=30s&amp;timezone=Asia%2FShanghai&amp;theme=dark"></iframe>
+    </div>

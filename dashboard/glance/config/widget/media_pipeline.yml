@@ -1,16 +1,14 @@
 - type: custom-api
-  title: 番剧补全
-  css-class: homelab-monitor
-  cache: 30s
+  title: MyMedia 后台任务
+  title-url: https://top.guangluo.top/d/home-mymedia
+  cache: 1m
+  url: http://192.168.10.5:8787/manage/summary
   template: |-
-    {{ $r := newRequest "http://collect-metadata-status:7099/status.json" | getResponse }}
-    {{ with $r }}
-    {{ if eq .Response.StatusCode 200 }}
+    {{ if and (eq .Response.StatusCode 200) (.JSON.Exists "background.running") }}
     <div class="flex justify-between text-center">
-      <div><div class="color-highlight size-h3">{{ .JSON.String "state_label" }}</div><div class="size-h6">{{ .JSON.String "age_text" }}</div></div>
-      <div><div class="color-highlight size-h3">{{ .JSON.Int "repaired_total" }}</div><div class="size-h6">累计已翻</div></div>
-      <div><div class="color-highlight size-h3">{{ .JSON.Int "budget_today" }}</div><div class="size-h6">今日翻译尝试</div></div>
+      <div><div class="color-highlight size-h3">{{ .JSON.Int "runtime.activeScans" }}</div><div class="size-h6">扫描中</div></div>
+      <div><div class="color-highlight size-h3">{{ .JSON.Int "background.running" }}</div><div class="size-h6">执行中</div></div>
+      <div><div class="color-highlight size-h3">{{ .JSON.Int "background.waiting" }}</div><div class="size-h6">排队中</div></div>
     </div>
-    {{ if ne (.JSON.String "error_text") "" }}<p class="size-h6 color-negative">最近一次告警：{{ .JSON.String "error_text" }}</p>{{ end }}
-    {{ else }}<p class="color-negative">翻译状态接口不可用（HTTP {{ .Response.StatusCode }}）</p>{{ end }}
-    {{ end }}
+    <p class="size-h6 margin-top-10">近 24 小时失败或中断 {{ .JSON.Int "background.failed" }} 次</p>
+    {{ else }}<p>MyMedia 任务状态暂不可用。</p>{{ end }}

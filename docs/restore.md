@@ -28,14 +28,14 @@ MyMedia 的 HTTPS 入口是 2026-11-23 快照之后新增的。按媒体服务�
 
 ## 私有配置与数据
 
-1. 复制根 `.env.example` 为 `.env`，权限设为 `600`，填写所有实际参数。原有 `.env` 不自动重写；更新时需补齐 `DNS_ROOT`、`APPRISE_USER`、`EMBY_API_KEY`、`IMMICH_API_KEY`、`UNIFI_API_KEY` 等当前字段。Glance 已统一使用根 `.env` 和 `EMBY_API_KEY`，不再使用旧 `dashboard/.env.glance`。
+1. 复制根 `.env.example` 为 `.env`，权限设为 `600`，填写所有实际参数。原有 `.env` 不自动重写；更新时需补齐 `DNS_ROOT`、`APPRISE_USER`、`IMMICH_API_KEY`、`UNIFI_API_KEY` 等当前字段。Glance 已统一使用根 `.env`，不再使用旧 `dashboard/.env.glance`。
 2. 恢复 NAS `HOMELAB_ROOT`（默认 `/volume1/docker/homelab`）及 `MEDIA_ROOT`。将 `photos/templates/immich/postgresql.conf` 复制到 `HOMELAB_ROOT/photos/immich/postgresql19.conf`，将 `notification/templates/` 的内容复制到 `HOMELAB_ROOT/notification/`。`media/workflow/` 中的服务脚本与补丁、`dashboard/glance/config/` 按相对路径复制到 `HOMELAB_ROOT`。保留已有配置，不能直接覆盖现网文件。
 3. NAS 私有模板去掉 `.example` 后恢复真实参数：`media/templates/ani-rss/config.v2.json.example` → `media/ani-rss/config.v2.json`、`media/templates/qbittorrent/qBittorrent.conf.example` → `media/qbittorrent/config/qBittorrent.conf`。通知目标、登录信息、API key、token 均需自己的备份；qB 登录密码 hash 不能填明文密码。
 4. 从私有备份恢复 Emby、Sublarr、Ani-RSS、qBittorrent、Kuma、Apprise 的配置/数据库，以及 `photos/immich/data` 和 `photos/immich/postgres19`（集群目录为 `19/docker`），创建供 UID 1026 写入的 `photos/immich/cache`。`IMMICH_DB_PASSWORD` 必须与现有数据库一致。不要对运行中的数据库目录作普通文件复制来代替一致性备份。
 5. Sublarr 将 `media/workflow/sublarr-overrides/` 中的 Python 补丁逐个挂载到容器，完整清单以 `media/media.yaml` 为准。不要省略补丁挂载或未经验证替换镜像。数据库非 root entrypoint、PostgreSQL 配置及 tmpfs 也按现网保留。
 6. Mac mini 恢复 `DNS_ROOT`（默认 `/Users/guang/dsh-data/homelab-migrate/network`）。默认 Compose 只恢复 OrbStack 中的 SmartDNS：将 `network/templates/` 中的 SmartDNS 配置及其 CA 文件和数据放到 `DNS_ROOT`，`smartdns.conf.example` 去掉后缀，填写私有代理入口 bootstrap 域名；不能保留 `REPLACE_`。SmartDNS 监听 `127.0.0.1:6053`，host 网络依赖当前 OrbStack 能力，迁移到其他运行时需重新核对。AdGuard Home 已由 macOS launchd 原生管理，监听 `:53`、管理界面 `:6200`，其程序、launchd plist、私有配置与过滤规则需单独备份和恢复；`current.sh` 不负责恢复或检查原生 AdGuard。旧 Docker AdGuard 的 `network.yaml` 和配置仅供显式旧版恢复。
 7. Mac mini 默认只需恢复 `ML_ROOT/model-cache` 等当前容器数据。NPM 已停用，HTTPS 应用入口由 NAS 的 DSM 反向代理承载，11 个域名/后端（含 HA、Metadata）见 [入口快照](entrypoints.md)，必须单独备份和恢复 DSM 反代规则、HTTP 转发选项及证书；不要将旧 `macmini/npm-proxy-hosts.json` 当作当前路由清单或 DSM 备份。仅在主动回退旧 NPM 时恢复 `NPM_ROOT/data/nginx-proxy-manager/{data,letsencrypt}`，并检查 80/443 端口和域名指向；该 JSON 不是 NPM 数据库备份。
-8. 恢复媒体到达定时任务和 Collect Metadata 的 `collect-metadata/media-arrival` 状态目录及令牌。Glance 通过 Docker 内网的 `collect-metadata-status:7099` 读取状态。宿主任务使用独立令牌调用共享翻译服务和 Collect Metadata 的写回接口。
+8. 恢复媒体到达定时任务和 Collect Metadata 的 `collect-metadata/media-arrival` 状态目录及令牌。Glance 直接读取 MyMedia 的 /manage/summary，不依赖此任务。宿主任务使用独立令牌调用共享翻译服务和 Collect Metadata 的写回接口。
 9. 从私有备份恢复 Apprise 的持久化 `nas` 配置，将现有 `email` 标签指向 Telegram。Ani-RSS、Uptime Kuma、Watchtower 继续经 Apprise 的 `/notify/nas` 发送。
 
 权限按服务要求恢复。应用常用 NAS `1026:100`。qBittorrent 使用 `0:0`，Sublarr 使用镜像默认 root。所有 bind mount 要求预先创建路径。
@@ -74,7 +74,7 @@ MyMedia 的 HTTPS 入口是 2026-11-23 快照之后新增的。按媒体服务�
 | `IMMICH_DB_PASSWORD` | 兼容旧变量 `DB_PASSWORD`。Immich 连接 PostgreSQL 所用的密码。恢复已有数据库时填原密码。 |
 | `IMMICH_MACHINE_LEARNING_URL` | NAS 上的 Immich 访问机器学习服务的地址，默认指向 Mac mini 的 3003 端口。 |
 | `IMMICH_API_KEY` | Glance 读取 Immich 统计数据使用的密钥。 |
-| `EMBY_API_KEY` | Glance 读取 Emby 统计数据使用的密钥，宿主媒体脚本也会读取它。 |
+| `EMBY_API_KEY` | 旧版宿主媒体脚本使用，Glance 无需此密钥。 |
 | `UNIFI_API_KEY` | Glance 查询 UniFi 的密钥。 |
 | `ADGUARD_USERNAME` | Glance 查询 AdGuard Home 统计所用的登录用户名。 |
 | `ADGUARD_PASSWORD` | 同一账号的登录密码，与 AdGuard 配置文件里保存的 bcrypt hash 对应。 |

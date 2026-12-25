@@ -4,6 +4,9 @@
   limit: 10
   collapse-after: 5
   feeds:
+  - url: https://github.com/grafana/grafana/releases.atom
+    title: Grafana
+    limit: 1
   - url: https://github.com/glanceapp/glance/releases.atom
     title: glance
     limit: 1

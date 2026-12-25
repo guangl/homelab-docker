@@ -7,6 +7,7 @@ pages:
   - $include: home_page.yml
   - $include: smart_home_page.yml
   - $include: homelab_page.yml
+  - $include: grafana_page.yml
   - $include: development_page.yml
   - $include: photography_page.yaml
 theme:
